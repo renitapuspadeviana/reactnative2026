@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Image,
@@ -12,7 +12,7 @@ import {
 
 import { STATUS, TINGKAT } from '@/constants/opsi';
 import { rtdb } from '@/lib/firebase';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { onValue, ref } from 'firebase/database';
 import MapView, { Marker } from 'react-native-maps';
 
@@ -46,6 +46,14 @@ function labelStatus(status: string) {
 }
 
 export default function MapScreen() {
+    const mapRef = useRef<MapView>(null);
+
+    const params = useLocalSearchParams<{
+        pointId?: string;
+        latitude?: string;
+        longitude?: string;
+    }>();
+
     const [markers, setMarkers] = useState<MarkerData[]>([]);
     const [fotos, setFotos] = useState<Record<string, string>>({});
     const [selectedMarker, setSelectedMarker] =
@@ -100,8 +108,7 @@ export default function MapScreen() {
                         return {
                             id: key,
                             name: point.name || 'Lokasi tanpa nama',
-                            description:
-                                point.description || 'Tidak ada deskripsi',
+                            description: point.description || 'Tidak ada deskripsi',
                             latitude,
                             longitude,
                             kategori: point.kategori || '-',
@@ -110,9 +117,7 @@ export default function MapScreen() {
                             accuration: point.accuration || '-',
                         };
                     })
-                    .filter(
-                        (marker): marker is MarkerData => marker !== null
-                    );
+                    .filter((marker): marker is MarkerData => marker !== null);
 
                 setMarkers(parsedMarkers);
                 setLoading(false);
@@ -157,13 +162,47 @@ export default function MapScreen() {
         return () => unsubscribe();
     }, []);
 
+    useEffect(() => {
+        const latitude = Number(params.latitude);
+        const longitude = Number(params.longitude);
+
+        if (
+            !params.pointId ||
+            !params.latitude ||
+            !params.longitude ||
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude)
+        ) {
+            return;
+        }
+
+        mapRef.current?.animateToRegion(
+            {
+                latitude,
+                longitude,
+                latitudeDelta: 0.002,
+                longitudeDelta: 0.002,
+            },
+            1000
+        );
+
+        const marker = markers.find(
+            (item) => item.id === params.pointId
+        );
+
+        setSelectedMarker(marker || null);
+    }, [
+        params.pointId,
+        params.latitude,
+        params.longitude,
+        markers,
+    ]);
+
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color="#0275D8" />
-                <Text style={styles.loadingText}>
-                    Memuat data peta...
-                </Text>
+                <Text style={styles.loadingText}>Memuat data peta...</Text>
             </View>
         );
     }
@@ -179,6 +218,7 @@ export default function MapScreen() {
     return (
         <View style={styles.container}>
             <MapView
+                ref={mapRef}
                 style={styles.map}
                 initialRegion={{
                     latitude: -7.779083172,
@@ -211,9 +251,7 @@ export default function MapScreen() {
                                 ]}
                             >
                                 {selesai && (
-                                    <Text style={styles.pinCentang}>
-                                        ✓
-                                    </Text>
+                                    <Text style={styles.pinCentang}>✓</Text>
                                 )}
                             </View>
                         </Marker>
@@ -250,37 +288,25 @@ export default function MapScreen() {
                                             params: {
                                                 id: selectedMarker.id,
                                                 name: selectedMarker.name,
-                                                description:
-                                                    selectedMarker.description,
-                                                coordinates:
-                                                    `${selectedMarker.latitude},${selectedMarker.longitude}`,
-                                                accuration:
-                                                    selectedMarker.accuration,
-                                                kategori:
-                                                    selectedMarker.kategori,
-                                                tingkat:
-                                                    selectedMarker.tingkat,
-                                                status:
-                                                    selectedMarker.status,
+                                                description: selectedMarker.description,
+                                                coordinates: `${selectedMarker.latitude},${selectedMarker.longitude}`,
+                                                accuration: selectedMarker.accuration,
+                                                kategori: selectedMarker.kategori,
+                                                tingkat: selectedMarker.tingkat,
+                                                status: selectedMarker.status,
                                             },
                                         });
                                     }}
                                 >
-                                    <Text style={styles.editButtonText}>
-                                        ✎
-                                    </Text>
+                                    <Text style={styles.editButtonText}>✎</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    onPress={() =>
-                                        setSelectedMarker(null)
-                                    }
+                                    onPress={() => setSelectedMarker(null)}
                                     style={styles.closeButton}
                                     activeOpacity={0.7}
                                 >
-                                    <Text style={styles.closeButtonText}>
-                                        ×
-                                    </Text>
+                                    <Text style={styles.closeButtonText}>×</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -288,10 +314,7 @@ export default function MapScreen() {
                         <View
                             style={[
                                 styles.badge,
-                                {
-                                    backgroundColor:
-                                        infoTerpilih.warna,
-                                },
+                                { backgroundColor: infoTerpilih.warna },
                             ]}
                         >
                             <Text
@@ -333,9 +356,7 @@ export default function MapScreen() {
                             Akurasi: {selectedMarker.accuration}
                         </Text>
 
-                        <Text style={styles.descriptionTitle}>
-                            Deskripsi
-                        </Text>
+                        <Text style={styles.descriptionTitle}>Deskripsi</Text>
 
                         <Text style={styles.calloutDescription}>
                             {selectedMarker.description}
@@ -344,8 +365,7 @@ export default function MapScreen() {
                         <View style={styles.divider} />
 
                         <Text style={styles.calloutCoordinate}>
-                            {selectedMarker.latitude},{' '}
-                            {selectedMarker.longitude}
+                            {selectedMarker.latitude}, {selectedMarker.longitude}
                         </Text>
                     </ScrollView>
                 </View>
@@ -363,24 +383,15 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    map: {
-        width: '100%',
-        height: '100%',
-    },
+    container: { flex: 1 },
+    map: { width: '100%', height: '100%' },
     loadingContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: '#FFFFFF',
     },
-    loadingText: {
-        marginTop: 10,
-        fontSize: 14,
-        color: '#555555',
-    },
+    loadingText: { marginTop: 10, fontSize: 14, color: '#555555' },
     pin: {
         width: 28,
         height: 28,
@@ -391,18 +402,9 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         elevation: 4,
     },
-    pinSelesai: {
-        opacity: 0.5,
-    },
-    pinTerpilih: {
-        borderColor: '#0275D8',
-        borderWidth: 4,
-    },
-    pinCentang: {
-        color: '#FFFFFF',
-        fontSize: 14,
-        fontWeight: 'bold',
-    },
+    pinSelesai: { opacity: 0.5 },
+    pinTerpilih: { borderColor: '#0275D8', borderWidth: 4 },
+    pinCentang: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
     panelContainer: {
         position: 'absolute',
         bottom: 100,
@@ -419,20 +421,14 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         zIndex: 10,
     },
-    panelScroll: {
-        padding: 15,
-    },
+    panelScroll: { padding: 15 },
     panelHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 8,
     },
-    headerActions: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     editButton: {
         width: 32,
         height: 32,
@@ -441,11 +437,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    editButtonText: {
-        fontSize: 21,
-        color: '#0275D8',
-        fontWeight: 'bold',
-    },
+    editButtonText: { fontSize: 21, color: '#0275D8', fontWeight: 'bold' },
     closeButton: {
         width: 32,
         height: 32,
@@ -455,17 +447,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginLeft: 8,
     },
-    closeButtonText: {
-        fontSize: 25,
-        color: '#555555',
-        lineHeight: 29,
-    },
-    calloutTitle: {
-        flex: 1,
-        fontSize: 17,
-        fontWeight: 'bold',
-        color: '#222222',
-    },
+    closeButtonText: { fontSize: 25, color: '#555555', lineHeight: 29 },
+    calloutTitle: { flex: 1, fontSize: 17, fontWeight: 'bold', color: '#222222' },
     badge: {
         alignSelf: 'flex-start',
         borderRadius: 10,
@@ -473,16 +456,8 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
         marginBottom: 10,
     },
-    badgeText: {
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    foto: {
-        width: '100%',
-        height: 170,
-        borderRadius: 8,
-        backgroundColor: '#EEEEEE',
-    },
+    badgeText: { fontSize: 12, fontWeight: '700' },
+    foto: { width: '100%', height: 170, borderRadius: 8, backgroundColor: '#EEEEEE' },
     fotoKosong: {
         width: '100%',
         height: 110,
@@ -491,41 +466,13 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    fotoIcon: {
-        fontSize: 30,
-        color: '#AAAAAA',
-    },
-    fotoKosongText: {
-        fontSize: 12,
-        color: '#888888',
-        marginTop: 6,
-    },
-    divider: {
-        height: 1,
-        backgroundColor: '#EEEEEE',
-        marginVertical: 9,
-    },
-    calloutBaris: {
-        fontSize: 13,
-        color: '#444444',
-        marginBottom: 5,
-    },
-    descriptionTitle: {
-        fontSize: 13,
-        fontWeight: 'bold',
-        color: '#333333',
-        marginTop: 7,
-        marginBottom: 4,
-    },
-    calloutDescription: {
-        fontSize: 13,
-        color: '#666666',
-        lineHeight: 19,
-    },
-    calloutCoordinate: {
-        fontSize: 11,
-        color: '#888888',
-    },
+    fotoIcon: { fontSize: 30, color: '#AAAAAA' },
+    fotoKosongText: { fontSize: 12, color: '#888888', marginTop: 6 },
+    divider: { height: 1, backgroundColor: '#EEEEEE', marginVertical: 9 },
+    calloutBaris: { fontSize: 13, color: '#444444', marginBottom: 5 },
+    descriptionTitle: { fontSize: 13, fontWeight: 'bold', color: '#333333', marginTop: 7, marginBottom: 4 },
+    calloutDescription: { fontSize: 13, color: '#666666', lineHeight: 19 },
+    calloutCoordinate: { fontSize: 11, color: '#888888' },
     emptyContainer: {
         position: 'absolute',
         top: 20,
@@ -536,10 +483,7 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         elevation: 4,
     },
-    emptyText: {
-        fontSize: 13,
-        color: '#555555',
-    },
+    emptyText: { fontSize: 13, color: '#555555' },
     fab: {
         position: 'absolute',
         width: 56,
@@ -553,10 +497,5 @@ const styles = StyleSheet.create({
         elevation: 15,
         zIndex: 999,
     },
-    fabText: {
-        color: '#FFFFFF',
-        fontSize: 32,
-        fontWeight: 'bold',
-        lineHeight: 36,
-    },
+    fabText: { color: '#FFFFFF', fontSize: 32, fontWeight: 'bold', lineHeight: 36 },
 });

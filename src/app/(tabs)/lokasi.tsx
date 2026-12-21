@@ -93,8 +93,6 @@ export default function LokasiScreen() {
 
     const onRefresh = useCallback(() => {
         setRefreshing(true);
-        // Firebase tetap memperbarui data secara real-time.
-        // RefreshControl akan berhenti setelah data diterima.
         setTimeout(() => setRefreshing(false), 1000);
     }, []);
 
@@ -131,15 +129,43 @@ export default function LokasiScreen() {
         });
     };
 
+    const handleViewLocation = (item: Laporan) => {
+        const koordinat = (item.coordinates || '')
+            .split(',')
+            .map((value) => Number(value.trim()));
+
+        if (
+            koordinat.length !== 2 ||
+            !Number.isFinite(koordinat[0]) ||
+            !Number.isFinite(koordinat[1]) ||
+            koordinat[0] < -90 ||
+            koordinat[0] > 90 ||
+            koordinat[1] < -180 ||
+            koordinat[1] > 180
+        ) {
+            Alert.alert(
+                'Koordinat Tidak Valid',
+                'Laporan ini belum memiliki koordinat yang valid.'
+            );
+            return;
+        }
+
+        router.push({
+            pathname: '/gmap',
+            params: {
+                pointId: item.id,
+                latitude: String(koordinat[0]),
+                longitude: String(koordinat[1]),
+            },
+        });
+    };
+
     const handleDelete = (id: string) => {
         Alert.alert(
             'Hapus Laporan',
             'Apakah kamu yakin ingin menghapus laporan ini?',
             [
-                {
-                    text: 'Batal',
-                    style: 'cancel',
-                },
+                { text: 'Batal', style: 'cancel' },
                 {
                     text: 'Hapus',
                     style: 'destructive',
@@ -177,12 +203,7 @@ export default function LokasiScreen() {
                             </Text>
                         </View>
 
-                        <View
-                            style={[
-                                styles.levelBadge,
-                                { backgroundColor: warna },
-                            ]}
-                        >
+                        <View style={[styles.levelBadge, { backgroundColor: warna }]}>
                             <Text style={styles.levelBadgeText}>
                                 {(item.tingkat || 'belum ada').toUpperCase()}
                             </Text>
@@ -194,46 +215,38 @@ export default function LokasiScreen() {
                     </Text>
 
                     <View style={styles.infoContainer}>
-                        <FontAwesome6
-                            name="location-dot"
-                            size={13}
-                            color="#78847E"
-                            iconStyle="solid"
-                        />
+                        <FontAwesome6 name="location-dot" size={13} color="#78847E" iconStyle="solid" />
                         <Text style={styles.infoText}>
                             {item.coordinates || 'Koordinat belum tersedia'}
                         </Text>
                     </View>
 
                     <View style={styles.infoContainer}>
-                        <FontAwesome6
-                            name="clock"
-                            size={13}
-                            color="#78847E"
-                            iconStyle="solid"
-                        />
+                        <FontAwesome6 name="clock" size={13} color="#78847E" iconStyle="solid" />
                         <Text style={styles.infoText}>
                             {LABEL_STATUS[item.status || ''] || 'Status belum tersedia'}
                         </Text>
                     </View>
 
                     {item.unitId ? (
-                        <Text style={styles.unitText}>
-                            Unit: {item.unitId}
-                        </Text>
+                        <Text style={styles.unitText}>Unit: {item.unitId}</Text>
                     ) : null}
 
                     <View style={styles.actionContainer}>
                         <TouchableOpacity
+                            style={styles.mapButton}
+                            onPress={() => handleViewLocation(item)}
+                            activeOpacity={0.7}
+                        >
+                            <FontAwesome6 name="map-location-dot" size={13} color="#2878C7" iconStyle="solid" />
+                            <Text style={styles.mapText}>Lihat Lokasi</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
                             style={styles.editButton}
                             onPress={() => handleEdit(item)}
                         >
-                            <FontAwesome6
-                                name="pen"
-                                size={13}
-                                color="#176B57"
-                                iconStyle="solid"
-                            />
+                            <FontAwesome6 name="pen" size={13} color="#176B57" iconStyle="solid" />
                             <Text style={styles.editText}>Edit</Text>
                         </TouchableOpacity>
 
@@ -241,12 +254,7 @@ export default function LokasiScreen() {
                             style={styles.deleteButton}
                             onPress={() => handleDelete(item.id)}
                         >
-                            <FontAwesome6
-                                name="trash"
-                                size={13}
-                                color="#D94141"
-                                iconStyle="solid"
-                            />
+                            <FontAwesome6 name="trash" size={13} color="#D94141" iconStyle="solid" />
                             <Text style={styles.deleteText}>Hapus</Text>
                         </TouchableOpacity>
                     </View>
@@ -282,30 +290,19 @@ export default function LokasiScreen() {
                 ListHeaderComponent={
                     <View>
                         <View style={styles.header}>
-                            <Text style={styles.headerTitle}>
-                                Data Laporan
-                            </Text>
+                            <Text style={styles.headerTitle}>Data Laporan</Text>
                             <Text style={styles.headerSubtitle}>
                                 Pemantauan permasalahan seluruh unit KKN
                             </Text>
                         </View>
 
                         <View style={styles.summary}>
-                            <Text style={styles.summaryNumber}>
-                                {laporan.length}
-                            </Text>
-                            <Text style={styles.summaryLabel}>
-                                Total Laporan Tersimpan
-                            </Text>
+                            <Text style={styles.summaryNumber}>{laporan.length}</Text>
+                            <Text style={styles.summaryLabel}>Total Laporan Tersimpan</Text>
                         </View>
 
                         <View style={styles.searchContainer}>
-                            <FontAwesome6
-                                name="magnifying-glass"
-                                size={16}
-                                color="#89948E"
-                                iconStyle="solid"
-                            />
+                            <FontAwesome6 name="magnifying-glass" size={16} color="#89948E" iconStyle="solid" />
                             <TextInput
                                 style={styles.searchInput}
                                 placeholder="Cari nama, kategori, atau unit..."
@@ -315,19 +312,12 @@ export default function LokasiScreen() {
                             />
                             {search.length > 0 && (
                                 <TouchableOpacity onPress={() => setSearch('')}>
-                                    <FontAwesome6
-                                        name="xmark"
-                                        size={16}
-                                        color="#89948E"
-                                        iconStyle="solid"
-                                    />
+                                    <FontAwesome6 name="xmark" size={16} color="#89948E" iconStyle="solid" />
                                 </TouchableOpacity>
                             )}
                         </View>
 
-                        <Text style={styles.filterTitle}>
-                            Tingkat Permasalahan
-                        </Text>
+                        <Text style={styles.filterTitle}>Tingkat Permasalahan</Text>
 
                         <View style={styles.filterContainer}>
                             {FILTERS.map((item) => {
@@ -336,18 +326,10 @@ export default function LokasiScreen() {
                                 return (
                                     <TouchableOpacity
                                         key={item.value}
-                                        style={[
-                                            styles.filterButton,
-                                            aktif && styles.filterActive,
-                                        ]}
+                                        style={[styles.filterButton, aktif && styles.filterActive]}
                                         onPress={() => setFilter(item.value)}
                                     >
-                                        <Text
-                                            style={[
-                                                styles.filterText,
-                                                aktif && styles.filterTextActive,
-                                            ]}
-                                        >
+                                        <Text style={[styles.filterText, aktif && styles.filterTextActive]}>
                                             {item.label}
                                         </Text>
                                     </TouchableOpacity>
@@ -356,26 +338,15 @@ export default function LokasiScreen() {
                         </View>
 
                         <View style={styles.resultHeader}>
-                            <Text style={styles.resultTitle}>
-                                Daftar Laporan
-                            </Text>
-                            <Text style={styles.resultCount}>
-                                {laporanTampil.length} laporan
-                            </Text>
+                            <Text style={styles.resultTitle}>Daftar Laporan</Text>
+                            <Text style={styles.resultCount}>{laporanTampil.length} laporan</Text>
                         </View>
                     </View>
                 }
                 ListEmptyComponent={
                     <View style={styles.emptyContainer}>
-                        <FontAwesome6
-                            name="folder-open"
-                            size={38}
-                            color="#B5C0BA"
-                            iconStyle="regular"
-                        />
-                        <Text style={styles.emptyTitle}>
-                            Tidak ada laporan
-                        </Text>
+                        <FontAwesome6 name="folder-open" size={38} color="#B5C0BA" iconStyle="regular" />
+                        <Text style={styles.emptyTitle}>Tidak ada laporan</Text>
                         <Text style={styles.emptySubtitle}>
                             {laporan.length === 0
                                 ? 'Belum ada laporan yang tersimpan.'
@@ -389,55 +360,26 @@ export default function LokasiScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#F5F7F6',
-    },
-    listContent: {
-        padding: 20,
-        paddingBottom: 30,
-    },
+    container: { flex: 1, backgroundColor: '#F5F7F6' },
+    listContent: { padding: 20, paddingBottom: 30 },
     loadingContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: '#F5F7F6',
     },
-    loadingText: {
-        marginTop: 12,
-        color: '#78847E',
-        fontSize: 13,
-    },
-    header: {
-        marginTop: 12,
-        marginBottom: 20,
-    },
-    headerTitle: {
-        fontSize: 25,
-        fontWeight: 'bold',
-        color: '#174D40',
-    },
-    headerSubtitle: {
-        fontSize: 13,
-        color: '#84908A',
-        marginTop: 5,
-    },
+    loadingText: { marginTop: 12, color: '#78847E', fontSize: 13 },
+    header: { marginTop: 12, marginBottom: 20 },
+    headerTitle: { fontSize: 25, fontWeight: 'bold', color: '#174D40' },
+    headerSubtitle: { fontSize: 13, color: '#84908A', marginTop: 5 },
     summary: {
         backgroundColor: '#176B57',
         borderRadius: 15,
         padding: 20,
         marginBottom: 20,
     },
-    summaryNumber: {
-        color: '#FFFFFF',
-        fontSize: 30,
-        fontWeight: 'bold',
-    },
-    summaryLabel: {
-        color: '#D8EAE3',
-        fontSize: 13,
-        marginTop: 4,
-    },
+    summaryNumber: { color: '#FFFFFF', fontSize: 30, fontWeight: 'bold' },
+    summaryLabel: { color: '#D8EAE3', fontSize: 13, marginTop: 4 },
     searchContainer: {
         backgroundColor: '#FFFFFF',
         borderRadius: 12,
@@ -448,24 +390,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         marginBottom: 20,
     },
-    searchInput: {
-        flex: 1,
-        height: 48,
-        marginLeft: 10,
-        color: '#263B33',
-        fontSize: 13,
-    },
-    filterTitle: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: '#34483F',
-        marginBottom: 10,
-    },
-    filterContainer: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 23,
-    },
+    searchInput: { flex: 1, height: 48, marginLeft: 10, color: '#263B33', fontSize: 13 },
+    filterTitle: { fontSize: 14, fontWeight: 'bold', color: '#34483F', marginBottom: 10 },
+    filterContainer: { flexDirection: 'row', gap: 8, marginBottom: 23 },
     filterButton: {
         paddingHorizontal: 15,
         paddingVertical: 9,
@@ -474,33 +401,17 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E3EAE5',
     },
-    filterActive: {
-        backgroundColor: '#176B57',
-        borderColor: '#176B57',
-    },
-    filterText: {
-        fontSize: 12,
-        color: '#66736C',
-        fontWeight: '500',
-    },
-    filterTextActive: {
-        color: '#FFFFFF',
-    },
+    filterActive: { backgroundColor: '#176B57', borderColor: '#176B57' },
+    filterText: { fontSize: 12, color: '#66736C', fontWeight: '500' },
+    filterTextActive: { color: '#FFFFFF' },
     resultHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 12,
     },
-    resultTitle: {
-        fontSize: 17,
-        fontWeight: 'bold',
-        color: '#263B33',
-    },
-    resultCount: {
-        fontSize: 12,
-        color: '#84908A',
-    },
+    resultTitle: { fontSize: 17, fontWeight: 'bold', color: '#263B33' },
+    resultCount: { fontSize: 12, color: '#84908A' },
     card: {
         flexDirection: 'row',
         backgroundColor: '#FFFFFF',
@@ -510,42 +421,19 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E9EEEB',
     },
-    indicator: {
-        width: 5,
-    },
-    cardContent: {
-        flex: 1,
-        padding: 14,
-    },
+    indicator: { width: 5 },
+    cardContent: { flex: 1, padding: 14 },
     cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
         gap: 8,
     },
-    titleContainer: {
-        flex: 1,
-    },
-    itemName: {
-        fontSize: 15,
-        fontWeight: 'bold',
-        color: '#263B33',
-    },
-    category: {
-        fontSize: 12,
-        color: '#176B57',
-        marginTop: 4,
-    },
-    levelBadge: {
-        borderRadius: 6,
-        paddingHorizontal: 8,
-        paddingVertical: 5,
-    },
-    levelBadgeText: {
-        color: '#FFFFFF',
-        fontSize: 10,
-        fontWeight: 'bold',
-    },
+    titleContainer: { flex: 1 },
+    itemName: { fontSize: 15, fontWeight: 'bold', color: '#263B33' },
+    category: { fontSize: 12, color: '#176B57', marginTop: 4 },
+    levelBadge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5 },
+    levelBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: 'bold' },
     description: {
         fontSize: 12,
         color: '#68766E',
@@ -553,68 +441,27 @@ const styles = StyleSheet.create({
         marginTop: 12,
         marginBottom: 10,
     },
-    infoContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginTop: 6,
-    },
-    infoText: {
-        fontSize: 11,
-        color: '#78847E',
-        flex: 1,
-    },
-    unitText: {
-        fontSize: 11,
-        color: '#929B96',
-        marginTop: 8,
-    },
+    infoContainer: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+    infoText: { fontSize: 11, color: '#78847E', flex: 1 },
+    unitText: { fontSize: 11, color: '#929B96', marginTop: 8 },
     actionContainer: {
         flexDirection: 'row',
         justifyContent: 'flex-end',
-        gap: 16,
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 14,
         borderTopWidth: 1,
         borderTopColor: '#EEF1EF',
         marginTop: 13,
         paddingTop: 11,
     },
-    editButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        padding: 4,
-    },
-    editText: {
-        color: '#176B57',
-        fontSize: 12,
-        fontWeight: '600',
-    },
-    deleteButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        padding: 4,
-    },
-    deleteText: {
-        color: '#D94141',
-        fontSize: 12,
-        fontWeight: '600',
-    },
-    emptyContainer: {
-        alignItems: 'center',
-        paddingVertical: 40,
-        paddingHorizontal: 20,
-    },
-    emptyTitle: {
-        fontSize: 15,
-        fontWeight: 'bold',
-        color: '#526159',
-        marginTop: 12,
-    },
-    emptySubtitle: {
-        fontSize: 12,
-        color: '#929B96',
-        textAlign: 'center',
-        marginTop: 5,
-    },
+    mapButton: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4 },
+    mapText: { color: '#2878C7', fontSize: 12, fontWeight: '600' },
+    editButton: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4 },
+    editText: { color: '#176B57', fontSize: 12, fontWeight: '600' },
+    deleteButton: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4 },
+    deleteText: { color: '#D94141', fontSize: 12, fontWeight: '600' },
+    emptyContainer: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 20 },
+    emptyTitle: { fontSize: 15, fontWeight: 'bold', color: '#526159', marginTop: 12 },
+    emptySubtitle: { fontSize: 12, color: '#929B96', textAlign: 'center', marginTop: 5 },
 });

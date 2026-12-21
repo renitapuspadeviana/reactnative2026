@@ -40,6 +40,7 @@ function Guard() {
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="register" options={{ title: 'Daftar' }} />
         <Stack.Screen name="formeditlocation" options={{ title: 'Form Edit Location' }} />
+        <Stack.Screen name="forminputlocation" options={{ title: 'Form Input Location' }} />
       </Stack>
       {loading && (
         <View style={styles.loading}>
