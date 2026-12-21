@@ -20,13 +20,36 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="lokasi">
+        <NativeTabs.Trigger.Label>Data Lokasi</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
+          src={require('@/assets/images/tabIcons/users-solid.png')}
+          renderingMode="template" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="mapwebview">
+        <NativeTabs.Trigger.Label>Peta Lokasi</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={require('@/assets/images/tabIcons/location-dot-solid.png')}
+          renderingMode="template" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="forminputlocation">
+        <NativeTabs.Trigger.Label>Tambah Data</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={require('@/assets/images/tabIcons/users-solid.png')}
+          renderingMode="template" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="gmap">
+        <NativeTabs.Trigger.Label>Google Maps</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={require('@/assets/images/tabIcons/map-location-dot-solid.png')}
           renderingMode="template"
         />
       </NativeTabs.Trigger>
+
+
     </NativeTabs>
   );
 }

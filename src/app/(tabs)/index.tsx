@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { red } from 'react-native-reanimated/lib/typescript/Colors';
 
 function getDevMenuHint() {
   if (Platform.OS === 'web') {
@@ -35,24 +36,18 @@ export default function HomeScreen() {
         <ThemedView style={styles.heroSection}>
           <AnimatedIcon />
           <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
+            PGPBL {'\@'}React-native 2026
           </ThemedText>
         </ThemedView>
 
         <ThemedText type="code" style={styles.code}>
-          get started
+          Profil
         </ThemedText>
 
         <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
+          <HintRow title="Nama:" hint={<ThemedText type="code">Renita Puspa Deviana</ThemedText>}/>
+          <HintRow title="NIM:" hint={<ThemedText type="code">24/536201/SV/24408</ThemedText>} />
+          <HintRow title="Kelas:" hint={<ThemedText type="code"> A </ThemedText>}/>
         </ThemedView>
 
         {Platform.OS === 'web' && <WebBadge />}
@@ -84,6 +79,8 @@ const styles = StyleSheet.create({
   },
   title: {
     textAlign: 'center',
+    color: 'navy',
+    fontSize: 24,
   },
   code: {
     textTransform: 'uppercase',
@@ -94,5 +91,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.four,
     borderRadius: Spacing.four,
+    backgroundColor: '#7265ed',
   },
 });
+
