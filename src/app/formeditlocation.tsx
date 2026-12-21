@@ -1,11 +1,9 @@
-
-import { rtdb } from '@/lib/firebase';
+import FontAwesome6 from '@react-native-vector-icons/fontawesome6';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { get, ref, set, update } from 'firebase/database';
 import { useEffect, useState } from 'react';
-
 import {
     ActivityIndicator,
     Alert,
@@ -18,13 +16,11 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-
-import {
-    SafeAreaProvider,
-    SafeAreaView,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KATEGORI, STATUS, TINGKAT } from '@/constants/opsi';
+import { JARAK, RADIUS, WARNA } from '@/constants/tema';
+import { rtdb } from '@/lib/firebase';
 
 const App = () => {
     const router = useRouter();
@@ -36,25 +32,13 @@ const App = () => {
     const id = getParam(params.id);
 
     const [name, setName] = useState(getParam(params.name));
-    const [description, setDescription] = useState(
-        getParam(params.description)
-    );
-    const [location, setLocation] = useState(
-        getParam(params.coordinates)
-    );
-    const [accuration, setAccuration] = useState(
-        getParam(params.accuration)
-    );
+    const [description, setDescription] = useState(getParam(params.description));
+    const [location, setLocation] = useState(getParam(params.coordinates));
+    const [accuration, setAccuration] = useState(getParam(params.accuration));
 
-    const [kategori, setKategori] = useState(
-        getParam(params.kategori)
-    );
-    const [tingkat, setTingkat] = useState(
-        getParam(params.tingkat)
-    );
-    const [status, setStatus] = useState(
-        getParam(params.status)
-    );
+    const [kategori, setKategori] = useState(getParam(params.kategori));
+    const [tingkat, setTingkat] = useState(getParam(params.tingkat));
+    const [status, setStatus] = useState(getParam(params.status));
 
     const [fotoLama, setFotoLama] = useState<string | null>(null);
     const [fotoBaru, setFotoBaru] = useState<string | null>(null);
@@ -90,8 +74,7 @@ const App = () => {
     // Kamera
     const ambilFoto = async () => {
         try {
-            const permission =
-                await ImagePicker.requestCameraPermissionsAsync();
+            const permission = await ImagePicker.requestCameraPermissionsAsync();
 
             if (!permission.granted) {
                 Alert.alert('Izin Ditolak', 'Aplikasi memerlukan izin kamera.');
@@ -200,9 +183,7 @@ const App = () => {
                 return;
             }
 
-            setLocation(
-                `${posisi.coords.latitude},${posisi.coords.longitude}`
-            );
+            setLocation(`${posisi.coords.latitude},${posisi.coords.longitude}`);
 
             setAccuration(
                 posisi.coords.accuracy != null
@@ -227,10 +208,7 @@ const App = () => {
         }
 
         if (!name.trim() || !location.trim()) {
-            Alert.alert(
-                'Data Belum Lengkap',
-                'Nama dan koordinat wajib diisi.'
-            );
+            Alert.alert('Data Belum Lengkap', 'Nama dan koordinat wajib diisi.');
             return;
         }
 
@@ -280,11 +258,9 @@ const App = () => {
                 await set(ref(rtdb, `fotos/${id}/data`), fotoBaru);
             }
 
-            Alert.alert(
-                'Berhasil',
-                'Data lokasi berhasil diperbarui.',
-                [{ text: 'OK', onPress: () => router.back() }]
-            );
+            Alert.alert('Berhasil', 'Data lokasi berhasil diperbarui.', [
+                { text: 'OK', onPress: () => router.back() },
+            ]);
         } catch (error) {
             console.error('Gagal memperbarui data:', error);
             Alert.alert('Error', 'Gagal memperbarui data lokasi.');
@@ -296,159 +272,171 @@ const App = () => {
     const fotoTampil = fotoBaru || fotoLama;
 
     return (
-        <SafeAreaProvider style={styles.container}>
-            <SafeAreaView style={styles.safeArea}>
-                <Stack.Screen options={{ title: 'Edit Data Lokasi' }} />
+        <SafeAreaView style={styles.container} edges={['bottom']}>
+            <Stack.Screen
+                options={{
+                    title: 'Edit Laporan',
+                    headerStyle: { backgroundColor: WARNA.utamaGelap },
+                    headerTintColor: '#FFFFFF',
+                    headerTitleStyle: { fontWeight: '700' },
+                    headerShadowVisible: false,
+                }}
+            />
 
-                <ScrollView
-                    contentContainerStyle={styles.scrollContent}
-                    keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator={false}
-                >
-                    <Text style={styles.heading}>Edit Informasi Lokasi</Text>
+            <ScrollView
+                contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+            >
+                {/* Informasi masalah */}
+                <View style={styles.kartu}>
+                    <Text style={styles.kartuJudul}>Informasi masalah</Text>
 
-                    <Text style={styles.inputTitle}>Nama Lokasi</Text>
+                    <Text style={styles.label}>Nama masalah / objek</Text>
                     <TextInput
                         style={styles.input}
                         placeholder="Isikan nama objek"
+                        placeholderTextColor="#A0AAA4"
                         value={name}
                         onChangeText={setName}
                     />
 
-                    <Text style={styles.inputTitle}>Deskripsi</Text>
+                    <Text style={styles.label}>Deskripsi</Text>
                     <TextInput
-                        style={styles.textInput}
+                        style={[styles.input, styles.inputBesar]}
                         placeholder="Isikan deskripsi objek"
+                        placeholderTextColor="#A0AAA4"
                         multiline
                         numberOfLines={4}
                         value={description}
                         onChangeText={setDescription}
                     />
+                </View>
 
-                    <Text style={styles.inputTitle}>Kategori</Text>
-                    <View style={styles.optionContainer}>
-                        {KATEGORI.map((item) => (
-                            <TouchableOpacity
-                                key={item}
-                                style={[
-                                    styles.categoryOption,
-                                    kategori === item && styles.categorySelected,
-                                ]}
-                                onPress={() => setKategori(item)}
-                            >
-                                <Text
-                                    style={[
-                                        styles.categoryText,
-                                        kategori === item && styles.selectedText,
-                                    ]}
+                {/* Klasifikasi */}
+                <View style={styles.kartu}>
+                    <Text style={styles.kartuJudul}>Klasifikasi</Text>
+
+                    <Text style={styles.label}>Kategori</Text>
+                    <View style={styles.chipRow}>
+                        {KATEGORI.map((item) => {
+                            const aktif = kategori === item;
+                            return (
+                                <TouchableOpacity
+                                    key={item}
+                                    style={[styles.chip, aktif && styles.chipAktif]}
+                                    onPress={() => setKategori(item)}
+                                    activeOpacity={0.7}
                                 >
-                                    {item}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                                    <Text style={[styles.chipText, aktif && styles.chipTextAktif]}>
+                                        {item}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
 
-                    <Text style={styles.inputTitle}>
-                        Tingkat Keseriusan
-                    </Text>
-                    <View style={styles.optionContainer}>
-                        {TINGKAT.map((item) => (
-                            <TouchableOpacity
-                                key={item.value}
-                                style={[
-                                    styles.levelOption,
-                                    { borderColor: item.warna },
-                                    tingkat === item.value && {
-                                        backgroundColor: item.warna,
-                                    },
-                                ]}
-                                onPress={() => setTingkat(item.value)}
-                            >
-                                <View
+                    <Text style={styles.label}>Tingkat keseriusan</Text>
+                    <View style={styles.chipRow}>
+                        {TINGKAT.map((item) => {
+                            const aktif = tingkat === item.value;
+                            return (
+                                <TouchableOpacity
+                                    key={item.value}
                                     style={[
-                                        styles.colorDot,
-                                        { backgroundColor: item.warna },
+                                        styles.chip,
+                                        { borderColor: item.warna },
+                                        aktif && { backgroundColor: item.warna },
                                     ]}
-                                />
-                                <Text
-                                    style={[
-                                        styles.optionText,
-                                        tingkat === item.value && {
-                                            color: item.teks,
-                                            fontWeight: 'bold',
-                                        },
-                                    ]}
+                                    onPress={() => setTingkat(item.value)}
+                                    activeOpacity={0.7}
                                 >
-                                    {item.label}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                                    {!aktif && (
+                                        <View style={[styles.titik, { backgroundColor: item.warna }]} />
+                                    )}
+                                    <Text
+                                        style={[
+                                            styles.chipText,
+                                            aktif && { color: item.teks, fontWeight: '700' },
+                                        ]}
+                                    >
+                                        {item.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
 
-                    <Text style={styles.inputTitle}>
-                        Status Penanganan
-                    </Text>
-                    <View style={styles.optionContainer}>
-                        {STATUS.map((item) => (
-                            <TouchableOpacity
-                                key={item.value}
-                                style={[
-                                    styles.statusOption,
-                                    status === item.value && styles.statusSelected,
-                                ]}
-                                onPress={() => setStatus(item.value)}
-                            >
-                                <Text
-                                    style={[
-                                        styles.statusText,
-                                        status === item.value && styles.selectedText,
-                                    ]}
+                    <Text style={styles.label}>Status penanganan</Text>
+                    <View style={styles.chipRow}>
+                        {STATUS.map((item) => {
+                            const aktif = status === item.value;
+                            return (
+                                <TouchableOpacity
+                                    key={item.value}
+                                    style={[styles.chip, aktif && styles.chipAktif]}
+                                    onPress={() => setStatus(item.value)}
+                                    activeOpacity={0.7}
                                 >
-                                    {item.label}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                                    <Text style={[styles.chipText, aktif && styles.chipTextAktif]}>
+                                        {item.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
+                </View>
 
-                    <Text style={styles.inputTitle}>Koordinat</Text>
+                {/* Lokasi */}
+                <View style={styles.kartu}>
+                    <Text style={styles.kartuJudul}>Lokasi</Text>
+
+                    <TouchableOpacity
+                        style={[styles.tombolGps, loading && { opacity: 0.7 }]}
+                        onPress={getCoordinates}
+                        disabled={loading}
+                        activeOpacity={0.8}
+                    >
+                        {loading ? (
+                            <ActivityIndicator size="small" color={WARNA.utama} />
+                        ) : (
+                            <FontAwesome6
+                                name="location-crosshairs"
+                                size={16}
+                                color={WARNA.utama}
+                                iconStyle="solid"
+                            />
+                        )}
+                        <Text style={styles.tombolGpsText}>
+                            {loading ? 'Mencari lokasi...' : 'Ambil lokasi saat ini'}
+                        </Text>
+                    </TouchableOpacity>
+
+                    <Text style={styles.label}>Koordinat</Text>
                     <TextInput
                         style={styles.input}
                         placeholder="Latitude, longitude"
+                        placeholderTextColor="#A0AAA4"
                         value={location}
                         onChangeText={setLocation}
                     />
 
-                    <Text style={styles.inputTitle}>Akurasi</Text>
+                    <Text style={styles.label}>Akurasi</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="Contoh: 5 meter"
+                        placeholder="Contoh: 5 m"
+                        placeholderTextColor="#A0AAA4"
                         value={accuration}
                         onChangeText={setAccuration}
                     />
+                </View>
 
-                    <TouchableOpacity
-                        style={styles.locationButton}
-                        onPress={getCoordinates}
-                        disabled={loading}
-                    >
-                        {loading ? (
-                            <ActivityIndicator color="#FFFFFF" />
-                        ) : (
-                            <Text style={styles.buttonText}>
-                                Ambil Lokasi Saat Ini
-                            </Text>
-                        )}
-                    </TouchableOpacity>
-
-                    <View style={styles.divider} />
-
-                    <Text style={styles.inputTitle}>Foto Lokasi</Text>
+                {/* Foto */}
+                <View style={styles.kartu}>
+                    <Text style={styles.kartuJudul}>Foto lokasi</Text>
 
                     {loadingFoto ? (
-                        <ActivityIndicator
-                            color="#0275D8"
-                            style={{ margin: 25 }}
-                        />
+                        <ActivityIndicator color={WARNA.utama} style={{ marginVertical: 30 }} />
                     ) : fotoTampil ? (
                         <View style={styles.previewContainer}>
                             <Image
@@ -458,267 +446,206 @@ const App = () => {
                             />
 
                             {fotoBaru && (
-                                <View style={styles.newPhotoBadge}>
-                                    <Text style={styles.newPhotoText}>
-                                        Foto baru dipilih
-                                    </Text>
+                                <View style={styles.badgeFotoBaru}>
+                                    <Text style={styles.badgeFotoBaruText}>Foto baru dipilih</Text>
                                 </View>
                             )}
                         </View>
                     ) : (
-                        <View style={styles.emptyPhoto}>
-                            <Text style={styles.emptyPhotoIcon}>▧</Text>
-                            <Text style={styles.emptyPhotoText}>
-                                Belum ada foto lokasi
-                            </Text>
+                        <View style={styles.previewKosong}>
+                            <FontAwesome6 name="image" size={28} color="#B5C0BA" iconStyle="regular" />
+                            <Text style={styles.previewKosongText}>Belum ada foto lokasi</Text>
                         </View>
                     )}
 
-                    <View style={styles.photoButtons}>
+                    <View style={styles.fotoRow}>
                         <TouchableOpacity
-                            style={styles.photoButton}
+                            style={styles.fotoTombol}
                             onPress={ambilFoto}
+                            activeOpacity={0.8}
                         >
-                            <Text style={styles.photoButtonText}>
-                                📷 Kamera
-                            </Text>
+                            <FontAwesome6 name="camera" size={14} color={WARNA.utama} iconStyle="solid" />
+                            <Text style={styles.fotoTombolText}>Kamera</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.photoButton}
+                            style={styles.fotoTombol}
                             onPress={pilihGaleri}
+                            activeOpacity={0.8}
                         >
-                            <Text style={styles.photoButtonText}>
-                                ▧ Galeri
-                            </Text>
+                            <FontAwesome6 name="image" size={14} color={WARNA.utama} iconStyle="solid" />
+                            <Text style={styles.fotoTombolText}>Galeri</Text>
                         </TouchableOpacity>
                     </View>
 
                     {fotoBaru && (
                         <TouchableOpacity
-                            style={styles.cancelPhotoButton}
+                            style={styles.batalFoto}
                             onPress={() => setFotoBaru(null)}
                         >
-                            <Text style={styles.cancelPhotoText}>
-                                Batalkan foto baru
-                            </Text>
+                            <Text style={styles.batalFotoText}>Batalkan foto baru</Text>
                         </TouchableOpacity>
                     )}
+                </View>
+            </ScrollView>
 
-                    <TouchableOpacity
-                        style={[
-                            styles.saveButton,
-                            saving && styles.disabledButton,
-                        ]}
-                        onPress={handleUpdate}
-                        disabled={saving || loadingFoto}
-                    >
-                        {saving ? (
-                            <ActivityIndicator color="#FFFFFF" />
-                        ) : (
-                            <Text style={styles.buttonText}>
-                                Simpan Perubahan
-                            </Text>
-                        )}
-                    </TouchableOpacity>
-                </ScrollView>
-            </SafeAreaView>
-        </SafeAreaProvider>
+            {/* Tombol simpan selalu terlihat di bawah */}
+            <View style={styles.bawah}>
+                <TouchableOpacity
+                    style={[styles.tombolSimpan, (saving || loadingFoto) && { opacity: 0.6 }]}
+                    onPress={handleUpdate}
+                    disabled={saving || loadingFoto}
+                    activeOpacity={0.85}
+                >
+                    {saving ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                        <>
+                            <FontAwesome6 name="floppy-disk" size={16} color="#FFFFFF" iconStyle="solid" />
+                            <Text style={styles.tombolSimpanText}>Simpan perubahan</Text>
+                        </>
+                    )}
+                </TouchableOpacity>
+            </View>
+        </SafeAreaView>
     );
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    scrollContent: {
+    container: { flex: 1, backgroundColor: WARNA.latar },
+    scrollContent: { padding: 16, paddingBottom: 24 },
+
+    kartu: {
+        backgroundColor: WARNA.kartu,
+        borderRadius: RADIUS.m,
+        borderWidth: 1,
+        borderColor: WARNA.garis,
         padding: 16,
-        paddingBottom: 35,
+        marginBottom: 14,
     },
-    heading: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#222222',
-        marginBottom: 12,
+    kartuJudul: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: WARNA.utamaGelap,
+        marginBottom: 4,
     },
-    inputTitle: {
-        marginTop: 16,
-        marginBottom: 7,
-        fontSize: 15,
+    label: {
+        fontSize: 13,
         fontWeight: '600',
-        color: '#333333',
+        color: WARNA.teksSedang,
+        marginTop: 14,
+        marginBottom: 6,
     },
+
     input: {
-        minHeight: 46,
         borderWidth: 1,
-        borderColor: '#D5D5D5',
+        borderColor: WARNA.garis,
+        borderRadius: RADIUS.s,
         paddingHorizontal: 12,
-        borderRadius: 8,
-        color: '#222222',
+        paddingVertical: 11,
+        fontSize: 14,
+        color: WARNA.teks,
         backgroundColor: '#FFFFFF',
     },
-    textInput: {
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#D5D5D5',
-        borderRadius: 8,
-        minHeight: 100,
+    inputBesar: {
+        height: 100,
         textAlignVertical: 'top',
-        color: '#222222',
     },
-    optionContainer: {
-        gap: 9,
-        marginTop: 4,
-    },
-    categoryOption: {
-        borderWidth: 1,
-        borderColor: '#D5D5D5',
-        padding: 12,
-        borderRadius: 8,
-    },
-    categorySelected: {
-        backgroundColor: '#0275D8',
-        borderColor: '#0275D8',
-    },
-    categoryText: {
-        color: '#444444',
-        fontSize: 14,
-    },
-    selectedText: {
-        color: '#FFFFFF',
-        fontWeight: 'bold',
-    },
-    levelOption: {
+
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderWidth: 1.5,
-        padding: 12,
-        borderRadius: 8,
-        gap: 10,
-    },
-    colorDot: {
-        width: 15,
-        height: 15,
-        borderRadius: 8,
-    },
-    optionText: {
-        color: '#333333',
-        fontSize: 14,
-    },
-    statusOption: {
+        gap: 6,
         borderWidth: 1,
-        borderColor: '#D5D5D5',
-        padding: 12,
-        borderRadius: 8,
+        borderColor: WARNA.garis,
+        borderRadius: RADIUS.bulat,
+        paddingHorizontal: 13,
+        paddingVertical: 8,
+        backgroundColor: '#FFFFFF',
     },
-    statusSelected: {
-        backgroundColor: '#0275D8',
-        borderColor: '#0275D8',
+    chipAktif: {
+        backgroundColor: WARNA.utama,
+        borderColor: WARNA.utama,
     },
-    statusText: {
-        color: '#444444',
-        fontSize: 14,
-    },
-    locationButton: {
-        backgroundColor: '#0275D8',
-        padding: 13,
-        borderRadius: 8,
+    chipText: { fontSize: 13, color: WARNA.teksSedang, fontWeight: '600' },
+    chipTextAktif: { color: '#FFFFFF', fontWeight: '700' },
+    titik: { width: 9, height: 9, borderRadius: 5 },
+
+    tombolGps: {
+        flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 14,
-    },
-    buttonText: {
-        color: '#FFFFFF',
-        fontSize: 15,
-        fontWeight: 'bold',
-    },
-    divider: {
-        height: 1,
-        backgroundColor: '#EEEEEE',
-        marginVertical: 22,
-    },
-    previewContainer: {
-        position: 'relative',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: WARNA.utamaMuda,
+        borderRadius: RADIUS.s,
+        paddingVertical: 12,
         marginTop: 10,
     },
+    tombolGpsText: { color: WARNA.utama, fontSize: 14, fontWeight: '700' },
+
+    previewContainer: { position: 'relative', marginTop: 10 },
     previewImage: {
         width: '100%',
         height: 210,
-        borderRadius: 10,
+        borderRadius: RADIUS.s,
         backgroundColor: '#EEEEEE',
     },
-    newPhotoBadge: {
+    badgeFotoBaru: {
         position: 'absolute',
         top: 10,
         left: 10,
-        backgroundColor: '#0275D8',
+        backgroundColor: WARNA.utama,
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 6,
     },
-    newPhotoText: {
-        color: '#FFFFFF',
-        fontSize: 12,
-        fontWeight: 'bold',
-    },
-    emptyPhoto: {
-        height: 140,
-        marginTop: 10,
-        borderRadius: 10,
-        backgroundColor: '#F3F3F3',
+    badgeFotoBaruText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    previewKosong: {
+        height: 120,
+        borderRadius: RADIUS.s,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: WARNA.garis,
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 6,
+        marginTop: 10,
     },
-    emptyPhotoIcon: {
-        fontSize: 35,
-        color: '#AAAAAA',
-    },
-    emptyPhotoText: {
-        marginTop: 8,
-        color: '#888888',
-        fontSize: 13,
-    },
-    photoButtons: {
-        flexDirection: 'row',
-        gap: 10,
-        marginTop: 12,
-    },
-    photoButton: {
+    previewKosongText: { fontSize: 12, color: WARNA.teksRedup },
+
+    fotoRow: { flexDirection: 'row', gap: JARAK.m / 2, marginTop: 12 },
+    fotoTombol: {
         flex: 1,
-        backgroundColor: '#E8F3FF',
-        padding: 13,
-        borderRadius: 8,
+        flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingVertical: 10,
+        borderRadius: RADIUS.s,
+        backgroundColor: WARNA.utamaMuda,
     },
-    photoButtonText: {
-        color: '#0275D8',
-        fontSize: 14,
-        fontWeight: 'bold',
+    fotoTombolText: { color: WARNA.utama, fontSize: 13, fontWeight: '700' },
+    batalFoto: { alignSelf: 'center', padding: 10, marginTop: 4 },
+    batalFotoText: { color: WARNA.bahaya, fontSize: 13, fontWeight: '600' },
+
+    bawah: {
+        padding: 16,
+        paddingTop: 10,
+        backgroundColor: WARNA.kartu,
+        borderTopWidth: 1,
+        borderTopColor: WARNA.garis,
     },
-    cancelPhotoButton: {
-        alignSelf: 'center',
-        padding: 10,
-        marginTop: 5,
-    },
-    cancelPhotoText: {
-        color: '#D9534F',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    saveButton: {
-        backgroundColor: '#0275D8',
-        padding: 15,
-        borderRadius: 8,
+    tombolSimpan: {
+        flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 25,
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: WARNA.utama,
+        borderRadius: RADIUS.m,
+        paddingVertical: 14,
     },
-    disabledButton: {
-        opacity: 0.6,
-    },
+    tombolSimpanText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });
 
 export default App;

@@ -1,4 +1,6 @@
-
+import FontAwesome6 from '@react-native-vector-icons/fontawesome6';
+import { router, useLocalSearchParams } from 'expo-router';
+import { onValue, ref } from 'firebase/database';
 import { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
@@ -9,12 +11,11 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 
 import { STATUS, TINGKAT } from '@/constants/opsi';
+import { BAYANGAN, JARAK, RADIUS, WARNA } from '@/constants/tema';
 import { rtdb } from '@/lib/firebase';
-import { router, useLocalSearchParams } from 'expo-router';
-import { onValue, ref } from 'firebase/database';
-import MapView, { Marker } from 'react-native-maps';
 
 interface MarkerData {
     id: string;
@@ -26,9 +27,29 @@ interface MarkerData {
     tingkat: string;
     status: string;
     accuration: string;
+    unitId: string;
+    namaPembuat: string;
+    tanggalDibuat: number | null;
 }
 
 const WARNA_CADANGAN = '#9E9E9E';
+
+const CHIP_STATUS: Record<string, { bg: string; teks: string }> = {
+    belum: { bg: '#EEF1EF', teks: '#526159' },
+    proses: { bg: '#FBF1D9', teks: '#8A5F08' },
+    selesai: { bg: '#DDF1E7', teks: '#1B6B47' },
+};
+
+const NAMA_BULAN = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+function formatTanggal(waktu: number | null) {
+    if (!waktu) return '-';
+    const d = new Date(waktu);
+    return `${d.getDate()} ${NAMA_BULAN[d.getMonth()]} ${d.getFullYear()}`;
+}
 
 function infoTingkat(tingkat: string) {
     const t = TINGKAT.find((x) => x.value === tingkat);
@@ -115,6 +136,12 @@ export default function MapScreen() {
                             tingkat: point.tingkat || '',
                             status: point.status || '',
                             accuration: point.accuration || '-',
+                            unitId: point.unitId || '',
+                            namaPembuat: point.namaPembuat || '',
+                            tanggalDibuat:
+                                typeof point.tanggalDibuat === 'number'
+                                    ? point.tanggalDibuat
+                                    : null,
                         };
                     })
                     .filter((marker): marker is MarkerData => marker !== null);
@@ -201,7 +228,7 @@ export default function MapScreen() {
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#0275D8" />
+                <ActivityIndicator size="large" color={WARNA.utama} />
                 <Text style={styles.loadingText}>Memuat data peta...</Text>
             </View>
         );
@@ -214,6 +241,27 @@ export default function MapScreen() {
     const infoTerpilih = selectedMarker
         ? infoTingkat(selectedMarker.tingkat)
         : null;
+
+    const chipStatus = selectedMarker
+        ? CHIP_STATUS[selectedMarker.status] || CHIP_STATUS.belum
+        : CHIP_STATUS.belum;
+
+    const bukaEdit = () => {
+        if (!selectedMarker) return;
+        router.push({
+            pathname: '/formeditlocation',
+            params: {
+                id: selectedMarker.id,
+                name: selectedMarker.name,
+                description: selectedMarker.description,
+                coordinates: `${selectedMarker.latitude},${selectedMarker.longitude}`,
+                accuration: selectedMarker.accuration,
+                kategori: selectedMarker.kategori,
+                tingkat: selectedMarker.tingkat,
+                status: selectedMarker.status,
+            },
+        });
+    };
 
     return (
         <View style={styles.container}>
@@ -269,64 +317,91 @@ export default function MapScreen() {
 
             {selectedMarker && infoTerpilih && (
                 <View style={styles.panelContainer}>
+                    {/* Garis warna tingkat keseriusan di tepi atas */}
+                    <View
+                        style={[
+                            styles.panelStrip,
+                            { backgroundColor: infoTerpilih.warna },
+                        ]}
+                    />
+
                     <ScrollView
                         showsVerticalScrollIndicator={false}
                         style={styles.panelScroll}
+                        contentContainerStyle={styles.panelIsi}
                     >
+                        {/* Judul + tombol tutup */}
                         <View style={styles.panelHeader}>
                             <Text style={styles.calloutTitle}>
                                 {selectedMarker.name}
                             </Text>
 
-                            <View style={styles.headerActions}>
-                                <TouchableOpacity
-                                    style={styles.editButton}
-                                    activeOpacity={0.7}
-                                    onPress={() => {
-                                        router.push({
-                                            pathname: '/formeditlocation',
-                                            params: {
-                                                id: selectedMarker.id,
-                                                name: selectedMarker.name,
-                                                description: selectedMarker.description,
-                                                coordinates: `${selectedMarker.latitude},${selectedMarker.longitude}`,
-                                                accuration: selectedMarker.accuration,
-                                                kategori: selectedMarker.kategori,
-                                                tingkat: selectedMarker.tingkat,
-                                                status: selectedMarker.status,
-                                            },
-                                        });
-                                    }}
-                                >
-                                    <Text style={styles.editButtonText}>✎</Text>
-                                </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={() => setSelectedMarker(null)}
+                                style={styles.closeButton}
+                                activeOpacity={0.7}
+                            >
+                                <FontAwesome6
+                                    name="xmark"
+                                    size={15}
+                                    color={WARNA.teksSedang}
+                                    iconStyle="solid"
+                                />
+                            </TouchableOpacity>
+                        </View>
 
-                                <TouchableOpacity
-                                    onPress={() => setSelectedMarker(null)}
-                                    style={styles.closeButton}
-                                    activeOpacity={0.7}
+                        {/* Chip: tingkat, status, kategori */}
+                        <View style={styles.badgeRow}>
+                            <View
+                                style={[
+                                    styles.badge,
+                                    { backgroundColor: infoTerpilih.warna },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.badgeText,
+                                        { color: infoTerpilih.teks },
+                                    ]}
                                 >
-                                    <Text style={styles.closeButtonText}>×</Text>
-                                </TouchableOpacity>
+                                    {infoTerpilih.label}
+                                </Text>
+                            </View>
+
+                            <View
+                                style={[
+                                    styles.badge,
+                                    { backgroundColor: chipStatus.bg },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.badgeText,
+                                        { color: chipStatus.teks },
+                                    ]}
+                                >
+                                    {labelStatus(selectedMarker.status)}
+                                </Text>
+                            </View>
+
+                            <View
+                                style={[
+                                    styles.badge,
+                                    { backgroundColor: WARNA.utamaMuda },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.badgeText,
+                                        { color: WARNA.utama },
+                                    ]}
+                                >
+                                    {selectedMarker.kategori}
+                                </Text>
                             </View>
                         </View>
 
-                        <View
-                            style={[
-                                styles.badge,
-                                { backgroundColor: infoTerpilih.warna },
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    styles.badgeText,
-                                    { color: infoTerpilih.teks },
-                                ]}
-                            >
-                                {infoTerpilih.label}
-                            </Text>
-                        </View>
-
+                        {/* Foto */}
                         {fotoTerpilih ? (
                             <Image
                                 source={{ uri: fotoTerpilih }}
@@ -335,49 +410,114 @@ export default function MapScreen() {
                             />
                         ) : (
                             <View style={styles.fotoKosong}>
-                                <Text style={styles.fotoIcon}>▧</Text>
+                                <FontAwesome6
+                                    name="image"
+                                    size={26}
+                                    color="#B5C0BA"
+                                    iconStyle="regular"
+                                />
                                 <Text style={styles.fotoKosongText}>
                                     Foto belum tersedia
                                 </Text>
                             </View>
                         )}
 
-                        <View style={styles.divider} />
-
-                        <Text style={styles.calloutBaris}>
-                            Kategori: {selectedMarker.kategori}
-                        </Text>
-
-                        <Text style={styles.calloutBaris}>
-                            Status: {labelStatus(selectedMarker.status)}
-                        </Text>
-
-                        <Text style={styles.calloutBaris}>
-                            Akurasi: {selectedMarker.accuration}
-                        </Text>
-
-                        <Text style={styles.descriptionTitle}>Deskripsi</Text>
-
+                        {/* Deskripsi */}
+                        <Text style={styles.sectionTitle}>Deskripsi</Text>
                         <Text style={styles.calloutDescription}>
                             {selectedMarker.description}
                         </Text>
 
-                        <View style={styles.divider} />
+                        {/* Rincian */}
+                        <Text style={styles.sectionTitle}>Rincian</Text>
+                        <View style={styles.rincian}>
+                            <View style={styles.rincianBaris}>
+                                <FontAwesome6
+                                    name="user"
+                                    size={13}
+                                    color={WARNA.teksRedup}
+                                    iconStyle="solid"
+                                />
+                                <Text style={styles.rincianLabel}>Pelapor</Text>
+                                <Text style={styles.rincianNilai} numberOfLines={1}>
+                                    {selectedMarker.namaPembuat || '-'}
+                                    {selectedMarker.unitId
+                                        ? ` · ${selectedMarker.unitId}`
+                                        : ''}
+                                </Text>
+                            </View>
 
-                        <Text style={styles.calloutCoordinate}>
-                            {selectedMarker.latitude}, {selectedMarker.longitude}
-                        </Text>
+                            <View style={styles.rincianBaris}>
+                                <FontAwesome6
+                                    name="calendar-days"
+                                    size={13}
+                                    color={WARNA.teksRedup}
+                                    iconStyle="solid"
+                                />
+                                <Text style={styles.rincianLabel}>Dilaporkan</Text>
+                                <Text style={styles.rincianNilai}>
+                                    {formatTanggal(selectedMarker.tanggalDibuat)}
+                                </Text>
+                            </View>
+
+                            <View style={styles.rincianBaris}>
+                                <FontAwesome6
+                                    name="crosshairs"
+                                    size={13}
+                                    color={WARNA.teksRedup}
+                                    iconStyle="solid"
+                                />
+                                <Text style={styles.rincianLabel}>Akurasi GPS</Text>
+                                <Text style={styles.rincianNilai}>
+                                    {selectedMarker.accuration}
+                                </Text>
+                            </View>
+
+                            <View style={[styles.rincianBaris, { borderBottomWidth: 0 }]}>
+                                <FontAwesome6
+                                    name="location-dot"
+                                    size={13}
+                                    color={WARNA.teksRedup}
+                                    iconStyle="solid"
+                                />
+                                <Text style={styles.rincianLabel}>Koordinat</Text>
+                                <Text style={styles.rincianNilai}>
+                                    {selectedMarker.latitude.toFixed(6)},{' '}
+                                    {selectedMarker.longitude.toFixed(6)}
+                                </Text>
+                            </View>
+                        </View>
                     </ScrollView>
+
+                    {/* Tombol aksi selalu terlihat di bawah panel */}
+                    <View style={styles.panelFooter}>
+                        <TouchableOpacity
+                            style={styles.tombolEdit}
+                            onPress={bukaEdit}
+                            activeOpacity={0.85}
+                        >
+                            <FontAwesome6
+                                name="pen"
+                                size={14}
+                                color="#FFFFFF"
+                                iconStyle="solid"
+                            />
+                            <Text style={styles.tombolEditText}>Edit laporan</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
             )}
 
-            <TouchableOpacity
-                style={styles.fab}
-                onPress={() => router.push('/forminputlocation')}
-                activeOpacity={0.8}
-            >
-                <Text style={styles.fabText}>+</Text>
-            </TouchableOpacity>
+            {/* Tombol + disembunyikan saat panel detail terbuka */}
+            {!selectedMarker && (
+                <TouchableOpacity
+                    style={styles.fab}
+                    onPress={() => router.push('/forminputlocation')}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.fabText}>+</Text>
+                </TouchableOpacity>
+            )}
         </View>
     );
 }
@@ -389,9 +529,10 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: WARNA.latar,
     },
-    loadingText: { marginTop: 10, fontSize: 14, color: '#555555' },
+    loadingText: { marginTop: JARAK.m, fontSize: 14, color: WARNA.teksSedang },
+
     pin: {
         width: 28,
         height: 28,
@@ -403,99 +544,155 @@ const styles = StyleSheet.create({
         elevation: 4,
     },
     pinSelesai: { opacity: 0.5 },
-    pinTerpilih: { borderColor: '#0275D8', borderWidth: 4 },
+    pinTerpilih: { borderColor: WARNA.utamaGelap, borderWidth: 4 },
     pinCentang: { color: '#FFFFFF', fontSize: 14, fontWeight: 'bold' },
+
     panelContainer: {
         position: 'absolute',
-        bottom: 100,
+        bottom: 16,
         alignSelf: 'center',
         width: '92%',
-        maxHeight: '65%',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        elevation: 8,
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.2,
-        shadowRadius: 5,
+        maxHeight: '72%',
+        backgroundColor: WARNA.kartu,
+        borderRadius: RADIUS.l,
         overflow: 'hidden',
         zIndex: 10,
+        ...BAYANGAN,
+        elevation: 8,
     },
-    panelScroll: { padding: 15 },
+    panelStrip: { height: 6 },
+    panelScroll: { flexGrow: 0 },
+    panelIsi: { padding: JARAK.l, paddingBottom: JARAK.m },
     panelHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8,
+        alignItems: 'flex-start',
+        marginBottom: JARAK.s,
     },
-    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    editButton: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#E8F3FF',
-        justifyContent: 'center',
-        alignItems: 'center',
+    calloutTitle: {
+        flex: 1,
+        fontSize: 19,
+        fontWeight: '700',
+        color: WARNA.utamaGelap,
+        marginRight: JARAK.s,
     },
-    editButtonText: { fontSize: 21, color: '#0275D8', fontWeight: 'bold' },
     closeButton: {
         width: 32,
         height: 32,
         borderRadius: 16,
-        backgroundColor: '#F0F0F0',
+        backgroundColor: WARNA.latar,
         justifyContent: 'center',
         alignItems: 'center',
-        marginLeft: 8,
     },
-    closeButtonText: { fontSize: 25, color: '#555555', lineHeight: 29 },
-    calloutTitle: { flex: 1, fontSize: 17, fontWeight: 'bold', color: '#222222' },
+
+    badgeRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: JARAK.s,
+        marginBottom: JARAK.m,
+    },
     badge: {
-        alignSelf: 'flex-start',
-        borderRadius: 10,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        marginBottom: 10,
+        borderRadius: RADIUS.bulat,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
     },
     badgeText: { fontSize: 12, fontWeight: '700' },
-    foto: { width: '100%', height: 170, borderRadius: 8, backgroundColor: '#EEEEEE' },
+
+    foto: {
+        width: '100%',
+        height: 180,
+        borderRadius: RADIUS.m,
+        backgroundColor: WARNA.garis,
+        marginBottom: JARAK.s,
+    },
     fotoKosong: {
         width: '100%',
-        height: 110,
-        borderRadius: 8,
-        backgroundColor: '#F3F3F3',
+        height: 96,
+        borderRadius: RADIUS.m,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: WARNA.garis,
         justifyContent: 'center',
         alignItems: 'center',
+        gap: 6,
+        marginBottom: JARAK.s,
     },
-    fotoIcon: { fontSize: 30, color: '#AAAAAA' },
-    fotoKosongText: { fontSize: 12, color: '#888888', marginTop: 6 },
-    divider: { height: 1, backgroundColor: '#EEEEEE', marginVertical: 9 },
-    calloutBaris: { fontSize: 13, color: '#444444', marginBottom: 5 },
-    descriptionTitle: { fontSize: 13, fontWeight: 'bold', color: '#333333', marginTop: 7, marginBottom: 4 },
-    calloutDescription: { fontSize: 13, color: '#666666', lineHeight: 19 },
-    calloutCoordinate: { fontSize: 11, color: '#888888' },
+    fotoKosongText: { fontSize: 12, color: WARNA.teksRedup },
+
+    sectionTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: WARNA.utamaGelap,
+        marginTop: JARAK.m,
+        marginBottom: 6,
+    },
+    calloutDescription: { fontSize: 14, color: WARNA.teks, lineHeight: 21 },
+
+    rincian: {
+        backgroundColor: WARNA.latar,
+        borderRadius: RADIUS.m,
+        paddingHorizontal: 12,
+    },
+    rincianBaris: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: WARNA.garis,
+    },
+    rincianLabel: { fontSize: 12, color: WARNA.teksSedang, width: 82 },
+    rincianNilai: {
+        flex: 1,
+        fontSize: 12,
+        fontWeight: '600',
+        color: WARNA.teks,
+        textAlign: 'right',
+    },
+
+    panelFooter: {
+        padding: JARAK.m,
+        paddingTop: JARAK.s,
+        borderTopWidth: 1,
+        borderTopColor: WARNA.garis,
+        backgroundColor: WARNA.kartu,
+    },
+    tombolEdit: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: WARNA.utama,
+        borderRadius: RADIUS.m,
+        paddingVertical: 13,
+    },
+    tombolEditText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+
     emptyContainer: {
         position: 'absolute',
         top: 20,
         alignSelf: 'center',
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 16,
+        backgroundColor: WARNA.kartu,
+        paddingHorizontal: JARAK.l,
         paddingVertical: 10,
-        borderRadius: 10,
-        elevation: 4,
+        borderRadius: RADIUS.m,
+        ...BAYANGAN,
     },
-    emptyText: { fontSize: 13, color: '#555555' },
+    emptyText: { fontSize: 13, color: WARNA.teksSedang },
+
     fab: {
         position: 'absolute',
         width: 56,
         height: 56,
         left: 20,
-        bottom: 90,
-        backgroundColor: '#0275D8',
+        bottom: 30,
+        backgroundColor: WARNA.utama,
         borderRadius: 28,
         alignItems: 'center',
         justifyContent: 'center',
-        elevation: 15,
         zIndex: 999,
+        ...BAYANGAN,
+        elevation: 15,
     },
     fabText: { color: '#FFFFFF', fontSize: 32, fontWeight: 'bold', lineHeight: 36 },
 });

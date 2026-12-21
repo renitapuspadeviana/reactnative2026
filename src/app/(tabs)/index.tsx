@@ -1,7 +1,7 @@
-
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { onValue, ref } from 'firebase/database';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -10,8 +10,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BAYANGAN, JARAK, RADIUS, WARNA } from '@/constants/tema';
 import { useAuth } from '@/context/AuthContext';
 import { rtdb } from '@/lib/firebase';
 
@@ -23,12 +24,32 @@ type Laporan = {
   tingkat?: string;
   status?: string;
   unitId?: string;
+  coordinates?: string;
 };
+
+const MERAH = '#D94141';
+const KUNING = '#D99A18';
+const HIJAU = '#25875B';
+
+function labelStatus(status?: string) {
+  if (status === 'selesai') return 'Selesai';
+  if (status === 'proses') return 'Dalam proses';
+  return 'Belum ditangani';
+}
 
 export default function HomeScreen() {
   const { profile } = useAuth();
+  const insets = useSafeAreaInsets();
   const [laporan, setLaporan] = useState<Laporan[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Header gelap: teks status bar dibuat terang hanya saat layar ini aktif
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle('dark');
+    }, [])
+  );
 
   useEffect(() => {
     const laporanRef = ref(rtdb, 'points');
@@ -60,38 +81,42 @@ export default function HomeScreen() {
     return unsubscribe;
   }, []);
 
-  const totalLaporan = laporan.length;
-  const prioritasTinggi = laporan.filter(
-    (item) => item.tingkat === 'merah'
-  ).length;
-  const perluDitinjau = laporan.filter(
-    (item) => item.tingkat === 'kuning'
-  ).length;
-  const selesaiDitangani = laporan.filter(
-    (item) => item.status === 'selesai'
-  ).length;
+  const total = laporan.length;
+  const selesai = laporan.filter((i) => i.status === 'selesai').length;
+  const belumSelesai = laporan.filter((i) => i.status !== 'selesai');
+  const merah = belumSelesai.filter((i) => i.tingkat === 'merah').length;
+  const kuning = belumSelesai.filter((i) => i.tingkat === 'kuning').length;
+  const persen = total > 0 ? Math.round((selesai / total) * 100) : 0;
 
   const laporanPerhatian = laporan
-    .filter(
-      (item) =>
-        item.tingkat === 'merah' || item.tingkat === 'kuning'
-    )
+    .filter((i) => i.tingkat === 'merah' || i.tingkat === 'kuning')
+    .filter((i) => i.status !== 'selesai')
     .slice(0, 5);
 
+  const bukaDiPeta = (item: Laporan) => {
+    if (!item.coordinates) return;
+    const [lat, lng] = item.coordinates.split(',').map((v) => v.trim());
+    if (!lat || !lng) return;
+
+    router.navigate({
+      pathname: '/gmap',
+      params: { pointId: item.id, latitude: lat, longitude: lng },
+    });
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <View style={styles.headerText}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Header hijau */}
+      <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
+        <View style={styles.heroTop}>
+          <View style={styles.heroText}>
             <Text style={styles.greeting}>Selamat datang,</Text>
-            <Text style={styles.nama}>
+            <Text style={styles.nama} numberOfLines={1}>
               {profile?.nama || 'Pengguna'}
-            </Text>
-            <Text style={styles.subtitle}>
-              Dashboard Monitoring KKN
             </Text>
           </View>
 
@@ -105,243 +130,325 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ringkasan Laporan</Text>
-          <Text style={styles.sectionSubtitle}>
-            Kondisi laporan dari seluruh unit KKN
+        <Text style={styles.heroLabel}>Penanganan masalah desa</Text>
+        <View style={styles.progressRow}>
+          <Text style={styles.progressBesar}>{persen}%</Text>
+          <Text style={styles.progressKet}>
+            {selesai} dari {total} laporan selesai ditangani
           </Text>
-
-          {loading ? (
-            <ActivityIndicator
-              size="large"
-              color="#176B57"
-              style={styles.loading}
-            />
-          ) : (
-            <View style={styles.statsContainer}>
-              <StatCard number={totalLaporan} label="Total Laporan" />
-              <StatCard
-                number={prioritasTinggi}
-                label="Prioritas Tinggi"
-                color="#D94141"
-              />
-              <StatCard
-                number={perluDitinjau}
-                label="Perlu Ditinjau"
-                color="#D99A18"
-              />
-              <StatCard
-                number={selesaiDitangani}
-                label="Selesai Ditangani"
-                color="#25875B"
-              />
-            </View>
-          )}
         </View>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${persen}%` }]} />
+        </View>
+      </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Laporan Perlu Perhatian
-          </Text>
-          <Text style={styles.sectionSubtitle}>
-            Permasalahan dengan tingkat merah dan kuning
-          </Text>
+      {/* Kartu ringkasan mengambang */}
+      <View style={styles.statsCard}>
+        {loading ? (
+          <ActivityIndicator color={WARNA.utama} style={styles.loading} />
+        ) : (
+          <>
+            <Stat angka={merah} label="Prioritas tinggi" warna={MERAH} />
+            <View style={styles.statGaris} />
+            <Stat angka={kuning} label="Perlu ditinjau" warna={KUNING} />
+            <View style={styles.statGaris} />
+            <Stat angka={selesai} label="Selesai" warna={HIJAU} />
+          </>
+        )}
+      </View>
 
-          {loading ? (
-            <ActivityIndicator color="#176B57" style={styles.loading} />
-          ) : laporanPerhatian.length === 0 ? (
-            <View style={styles.emptyCard}>
+      {/* Tombol cepat */}
+      <View style={styles.actions}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionUtama,
+            pressed && { opacity: 0.85 },
+          ]}
+          onPress={() => router.push('/forminputlocation')}
+        >
+          <Text style={styles.actionUtamaText}>+  Tambah laporan</Text>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionKedua,
+            pressed && { backgroundColor: WARNA.utamaMuda },
+          ]}
+          onPress={() => router.navigate('/gmap')}
+        >
+          <Text style={styles.actionKeduaText}>Lihat peta</Text>
+        </Pressable>
+      </View>
+
+      {/* Daftar perhatian */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Perlu perhatian</Text>
+        <Text style={styles.sectionSubtitle}>
+          Masalah merah dan kuning yang belum selesai. Ketuk untuk melihat di peta.
+        </Text>
+
+        {loading ? (
+          <ActivityIndicator color={WARNA.utama} style={styles.loading} />
+        ) : laporanPerhatian.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyLingkaran}>
               <Text style={styles.emptyIcon}>✓</Text>
-              <Text style={styles.emptyTitle}>Semua terlihat aman</Text>
-              <Text style={styles.emptyText}>
-                Belum ada laporan yang memerlukan perhatian.
-              </Text>
             </View>
-          ) : (
-            laporanPerhatian.map((item) => {
-              const merah = item.tingkat === 'merah';
+            <Text style={styles.emptyTitle}>Semua terlihat aman</Text>
+            <Text style={styles.emptyText}>
+              Belum ada laporan merah atau kuning yang menunggu penanganan.
+            </Text>
+          </View>
+        ) : (
+          laporanPerhatian.map((item) => {
+            const adalahMerah = item.tingkat === 'merah';
+            const warna = adalahMerah ? MERAH : KUNING;
 
-              return (
-                <View key={item.id} style={styles.reportCard}>
-                  <View
-                    style={[
-                      styles.levelIndicator,
-                      { backgroundColor: merah ? '#D94141' : '#D99A18' },
-                    ]}
-                  />
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => bukaDiPeta(item)}
+                style={({ pressed }) => [
+                  styles.reportCard,
+                  pressed && styles.reportCardDitekan,
+                ]}
+              >
+                <View style={[styles.levelBar, { backgroundColor: warna }]} />
 
-                  <View style={styles.reportContent}>
-                    <Text style={styles.reportName}>
-                      {item.name || 'Laporan tanpa nama'}
-                    </Text>
-                    <Text style={styles.reportCategory}>
-                      {item.kategori || 'Kategori belum tersedia'}
-                    </Text>
-                    <Text style={styles.reportDescription}>
-                      {item.description || 'Tidak ada deskripsi laporan.'}
-                    </Text>
-
-                    <View style={styles.reportFooter}>
-                      <Text
-                        style={[
-                          styles.levelText,
-                          { color: merah ? '#D94141' : '#B27B0C' },
-                        ]}
-                      >
-                        {merah ? 'Prioritas tinggi' : 'Perlu ditinjau'}
-                      </Text>
-
-                      <Text style={styles.statusText}>
-                        {item.status === 'selesai'
-                          ? 'Selesai'
-                          : item.status === 'proses'
-                            ? 'Dalam proses'
-                            : 'Belum ditangani'}
+                <View style={styles.reportContent}>
+                  <View style={styles.reportAtas}>
+                    <View style={styles.kategoriChip}>
+                      <Text style={styles.kategoriText}>
+                        {item.kategori || 'Tanpa kategori'}
                       </Text>
                     </View>
-
-                    {item.unitId ? (
-                      <Text style={styles.unitText}>
-                        Unit: {item.unitId}
+                    <View style={styles.levelWrap}>
+                      <View style={[styles.levelDot, { backgroundColor: warna }]} />
+                      <Text style={styles.levelText}>
+                        {adalahMerah ? 'Tinggi' : 'Sedang'}
                       </Text>
-                    ) : null}
+                    </View>
+                  </View>
+
+                  <Text style={styles.reportName} numberOfLines={1}>
+                    {item.name || 'Laporan tanpa nama'}
+                  </Text>
+                  <Text style={styles.reportDescription} numberOfLines={2}>
+                    {item.description || 'Tidak ada deskripsi laporan.'}
+                  </Text>
+
+                  <View style={styles.reportFooter}>
+                    <Text style={styles.statusText}>
+                      {labelStatus(item.status)}
+                    </Text>
+                    <Text style={styles.lihatPeta}>Lihat di peta ›</Text>
                   </View>
                 </View>
-              );
-            })
-          )}
-        </View>
+              </Pressable>
+            );
+          })
+        )}
+      </View>
 
-        <Text style={styles.footerText}>
-          Sistem Monitoring dan Evaluasi KKN
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
+      <Text style={styles.footerText}>Sistem Monitoring dan Evaluasi KKN</Text>
+    </ScrollView>
   );
 }
 
-function StatCard({
-  number,
+function Stat({
+  angka,
   label,
-  color = '#176B57',
+  warna,
 }: {
-  number: number;
+  angka: number;
   label: string;
-  color?: string;
+  warna: string;
 }) {
   return (
-    <View style={styles.statCard}>
-      <Text style={[styles.statNumber, { color }]}>{number}</Text>
+    <View style={styles.stat}>
+      <Text style={[styles.statAngka, { color: warna }]}>{angka}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F6' },
-  scrollContent: { padding: 20, paddingBottom: 35 },
-  header: {
+  container: { flex: 1, backgroundColor: WARNA.latar },
+  scrollContent: { paddingBottom: 35 },
+
+  hero: {
+    backgroundColor: WARNA.utamaGelap,
+    paddingHorizontal: 20,
+    paddingBottom: 72,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  heroTop: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 30,
+    marginBottom: 26,
   },
-  headerText: { flex: 1 },
-  greeting: { fontSize: 14, color: '#78847E' },
-  nama: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#174D40',
-    marginTop: 4,
-  },
-  subtitle: { fontSize: 13, color: '#84908A', marginTop: 5 },
+  heroText: { flex: 1, marginRight: JARAK.m },
+  greeting: { fontSize: 14, color: '#BFE3D4' },
+  nama: { fontSize: 24, fontWeight: '700', color: '#FFFFFF', marginTop: 2 },
   profileButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 18,
-    backgroundColor: '#176B57',
-    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#DCECE5',
+    justifyContent: 'center',
   },
-  profileInitial: { color: '#FFFFFF', fontSize: 21, fontWeight: 'bold' },
-  section: { marginBottom: 28 },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#243B34' },
+  profileInitial: { color: WARNA.utamaGelap, fontSize: 20, fontWeight: '700' },
+  heroLabel: { fontSize: 13, color: '#BFE3D4' },
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 10,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  progressBesar: { fontSize: 40, fontWeight: '700', color: '#FFFFFF' },
+  progressKet: { flex: 1, fontSize: 13, color: '#E4F2EB' },
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#2C7566',
+    overflow: 'hidden',
+  },
+  progressFill: { height: 8, borderRadius: 4, backgroundColor: '#4CC47E' },
+
+  statsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: WARNA.kartu,
+    borderRadius: RADIUS.l,
+    marginHorizontal: 20,
+    marginTop: -48,
+    paddingVertical: 18,
+    ...BAYANGAN,
+  },
+  stat: { flex: 1, alignItems: 'center' },
+  statAngka: { fontSize: 28, fontWeight: '700' },
+  statLabel: { fontSize: 11, color: WARNA.teksSedang, marginTop: 4 },
+  statGaris: { width: 1, height: 36, backgroundColor: WARNA.garis },
+  loading: { marginVertical: 20, alignSelf: 'center' },
+
+  actions: {
+    flexDirection: 'row',
+    gap: JARAK.m,
+    marginHorizontal: 20,
+    marginTop: 18,
+  },
+  actionUtama: {
+    flex: 1.3,
+    backgroundColor: WARNA.utama,
+    borderRadius: RADIUS.m,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  actionUtamaText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  actionKedua: {
+    flex: 1,
+    backgroundColor: WARNA.kartu,
+    borderRadius: RADIUS.m,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: WARNA.utama,
+  },
+  actionKeduaText: { color: WARNA.utama, fontSize: 15, fontWeight: '600' },
+
+  section: { marginTop: 28, paddingHorizontal: 20 },
+  sectionTitle: { fontSize: 19, fontWeight: '700', color: WARNA.utamaGelap },
   sectionSubtitle: {
     fontSize: 12,
-    color: '#84908A',
-    marginTop: 5,
-    marginBottom: 15,
+    color: WARNA.teksSedang,
+    marginTop: 4,
+    marginBottom: 14,
   },
-  statsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  statCard: {
-    width: '48%',
-    flexGrow: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: '#E9EEEB',
-  },
-  statNumber: { fontSize: 28, fontWeight: 'bold' },
-  statLabel: { fontSize: 12, color: '#78847E', marginTop: 6 },
-  loading: { marginVertical: 25 },
+
   reportCard: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    marginBottom: 11,
+    backgroundColor: WARNA.kartu,
+    borderRadius: RADIUS.m,
+    marginBottom: 12,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E9EEEB',
+    borderColor: WARNA.garis,
   },
-  levelIndicator: { width: 5 },
-  reportContent: { flex: 1, padding: 15 },
-  reportName: { fontSize: 15, fontWeight: 'bold', color: '#263B33' },
-  reportCategory: { fontSize: 12, color: '#176B57', marginTop: 4 },
+  reportCardDitekan: { backgroundColor: WARNA.utamaMuda },
+  levelBar: { width: 6 },
+  reportContent: { flex: 1, padding: 14 },
+  reportAtas: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  kategoriChip: {
+    backgroundColor: WARNA.utamaMuda,
+    borderRadius: RADIUS.bulat,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  kategoriText: { fontSize: 11, fontWeight: '600', color: WARNA.utama },
+  levelWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  levelDot: { width: 9, height: 9, borderRadius: 5 },
+  levelText: { fontSize: 11, fontWeight: '600', color: WARNA.teksSedang },
+  reportName: { fontSize: 16, fontWeight: '700', color: WARNA.teks },
   reportDescription: {
-    fontSize: 12,
-    color: '#78847E',
-    marginTop: 8,
-    lineHeight: 18,
+    fontSize: 13,
+    color: WARNA.teksSedang,
+    marginTop: 4,
+    lineHeight: 19,
   },
   reportFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     marginTop: 12,
-    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: WARNA.garis,
   },
-  levelText: { fontSize: 11, fontWeight: 'bold' },
-  statusText: { fontSize: 11, color: '#78847E' },
-  unitText: { fontSize: 11, color: '#929B96', marginTop: 8 },
+  statusText: { fontSize: 12, color: WARNA.teksSedang, fontWeight: '600' },
+  lihatPeta: { fontSize: 12, color: WARNA.utama, fontWeight: '700' },
+
   emptyCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 24,
-    borderRadius: 15,
+    backgroundColor: WARNA.kartu,
+    padding: 26,
+    borderRadius: RADIUS.l,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E9EEEB',
+    borderColor: WARNA.garis,
   },
-  emptyIcon: { fontSize: 30, color: '#25875B' },
+  emptyLingkaran: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: WARNA.utamaMuda,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyIcon: { fontSize: 26, color: HIJAU, fontWeight: '700' },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: 'bold',
-    color: '#263B33',
-    marginTop: 8,
+    fontWeight: '700',
+    color: WARNA.teks,
+    marginTop: 10,
   },
   emptyText: {
     fontSize: 12,
-    color: '#78847E',
+    color: WARNA.teksSedang,
     textAlign: 'center',
     marginTop: 5,
   },
   footerText: {
     textAlign: 'center',
-    color: '#A0AAA4',
+    color: WARNA.teksRedup,
     fontSize: 11,
-    marginTop: 5,
+    marginTop: 28,
   },
 });
