@@ -1,55 +1,67 @@
-import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Tabs } from 'expo-router';
+import { Image } from 'react-native';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#0F5C4D',
+        tabBarInactiveTintColor: '#888888',
+        tabBarStyle: {
+          height: 65,
+          paddingTop: 6,
+          paddingBottom: 8,
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 1,
+          borderTopColor: '#EEEEEE',
+        },
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontWeight: '500',
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Beranda',
+          tabBarIcon: ({ color }) => (
+            <Image
+              source={require('@/assets/images/tabIcons/home.png')}
+              style={{ width: 22, height: 22, tintColor: color }}
+            />
+          ),
+        }}
+      />
 
-      <NativeTabs.Trigger name="lokasi">
-        <NativeTabs.Trigger.Label>Data Lokasi</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/users-solid.png')}
-          renderingMode="template" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="mapwebview">
-        <NativeTabs.Trigger.Label>Peta Lokasi</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/location-dot-solid.png')}
-          renderingMode="template" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="forminputlocation">
-        <NativeTabs.Trigger.Label>Tambah Data</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/users-solid.png')}
-          renderingMode="template" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="gmap">
-        <NativeTabs.Trigger.Label>Google Maps</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/map-location-dot-solid.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
+      <Tabs.Screen
+        name="lokasi"
+        options={{
+          title: 'Data Laporan',
+          tabBarIcon: ({ color }) => (
+            <Image
+              source={require('@/assets/images/tabIcons/users-solid.png')}
+              style={{ width: 22, height: 22, tintColor: color }}
+            />
+          ),
+        }}
+      />
 
 
-    </NativeTabs>
+      <Tabs.Screen
+        name="gmap"
+        options={{
+          title: 'Peta',
+          tabBarIcon: ({ color }) => (
+            <Image
+              source={require('@/assets/images/tabIcons/map-location-dot-solid.png')}
+              style={{ width: 22, height: 22, tintColor: color }}
+            />
+          ),
+        }}
+      />
+    </Tabs>
   );
 }
