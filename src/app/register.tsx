@@ -1,14 +1,14 @@
-import React, { useState } from "react";
+import { Link, useRouter } from "expo-router";
+import { useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ActivityIndicator,
-  StyleSheet,
-  ScrollView,
+  View,
 } from "react-native";
-import { Link, useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 
 function pesanError(e: any) {
@@ -47,8 +47,10 @@ export default function RegisterScreen() {
     setLoading(true);
     try {
       await register(nama, email, password, kodeUnit);
+            console.log("REGISTER BERHASIL");
       router.replace("/(tabs)");
     } catch (e: any) {
+      console.log("REGISTER ERROR:", e?.code, e?.message);
       setError(pesanError(e));
     } finally {
       setLoading(false);

@@ -1,29 +1,15 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import FontAwesome6 from '@react-native-vector-icons/fontawesome6';
-import { initializeApp } from 'firebase/app';
-import { getDatabase, onValue, ref, remove } from 'firebase/database';
+import { onValue, ref, remove } from 'firebase/database';
+import { rtdb } from '@/lib/firebase';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, SectionList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-    apiKey: "AIzaSyB_YZWgi7nj-61Sda3hMTB0ldmZJ8MPv9U",
-    authDomain: "pgpbl2026-7928d.firebaseapp.com",
-    databaseURL: "https://pgpbl2026-7928d-default-rtdb.firebaseio.com",
-    projectId: "pgpbl2026-7928d",
-    storageBucket: "pgpbl2026-7928d.firebasestorage.app",
-    messagingSenderId: "849223253875",
-    appId: "1:849223253875:web:57a109e13cf36d792acf06"
-};
-
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
+const db = rtdb;
 
 
 export default function LokasiScreen() {

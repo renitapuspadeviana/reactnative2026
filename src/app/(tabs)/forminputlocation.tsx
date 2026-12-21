@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import { KATEGORI, STATUS, TINGKAT } from "@/constants/opsi";
+import { useAuth } from "@/context/AuthContext";
+import { rtdb } from "@/lib/firebase";
+import * as Location from 'expo-location';
+import { Stack } from 'expo-router';
+import { push, ref } from "firebase/database";
+import { useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -8,36 +14,24 @@ import {
     StyleSheet,
     Text,
     TextInput,
+    TouchableOpacity,
     View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Stack } from 'expo-router';
-import * as Location from 'expo-location';
-import { initializeApp } from "firebase/app";
-import { getDatabase, ref, push } from "firebase/database";
 
 
 const App = () => {
+    const { user, profile } = useAuth();
+
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [location, setLocation] = useState('');
     const [accuration, setAccuration] = useState('');
+    const [kategori, setKategori] = useState('');
+    const [tingkat, setTingkat] = useState('');
+    const [status, setStatus] = useState('belum');
     const [loading, setLoading] = useState(false);
-
-    // Your web app's Firebase configuration
-    const firebaseConfig = {
-        apiKey: "AIzaSyB_YZWgi7nj-61Sda3hMTB0ldmZJ8MPv9U",
-        authDomain: "pgpbl2026-7928d.firebaseapp.com",
-        databaseURL: "https://pgpbl2026-7928d-default-rtdb.firebaseio.com",
-        projectId: "pgpbl2026-7928d",
-        storageBucket: "pgpbl2026-7928d.firebasestorage.app",
-        messagingSenderId: "849223253875",
-        appId: "1:849223253875:web:57a109e13cf36d792acf06"
-    };
-
-    // Initialize Firebase
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+    const [saving, setSaving] = useState(false);
 
     const createOneButtonAlert = () =>
         Alert.alert('Success', 'Berhasil menambahkan data', [
@@ -49,7 +43,6 @@ const App = () => {
     const getCoordinates = async () => {
         try {
             setLoading(true);
-
 
             // 1. Cek apakah layanan GPS / lokasi aktif di perangkat
             const isServicesEnabled = await Location.hasServicesEnabledAsync();
@@ -73,7 +66,6 @@ const App = () => {
                 }
             }
 
-
             // 2. Minta izin akses lokasi foreground
             const { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') {
@@ -84,7 +76,6 @@ const App = () => {
                 return;
             }
 
-
             // 3. Ambil posisi saat ini
             let currentLocation: Location.LocationObject | null = null;
             try {
@@ -93,10 +84,8 @@ const App = () => {
                 });
             } catch (posError) {
                 console.warn('Gagal mendapatkan posisi realtime, mencoba posisi terakhir:', posError);
-                // Fallback jika getCurrentPosition gagal/timeout (misal pada emulator atau sinyal GPS lemah)
                 currentLocation = await Location.getLastKnownPositionAsync({});
             }
-
 
             if (!currentLocation) {
                 Alert.alert(
@@ -106,10 +95,8 @@ const App = () => {
                 return;
             }
 
-
             const coords = `${currentLocation.coords.latitude},${currentLocation.coords.longitude}`;
             setLocation(coords);
-
 
             const accuracy = currentLocation.coords.accuracy;
             setAccuration(accuracy != null ? `${accuracy.toFixed(1)} m` : '-');
@@ -125,6 +112,62 @@ const App = () => {
     };
 
 
+    // Simpan titik ke database
+    const simpan = async () => {
+        if (!name.trim() || !location.trim()) {
+            Alert.alert('Belum lengkap', 'Nama dan koordinat wajib diisi.');
+            return;
+        }
+        if (!kategori || !tingkat) {
+            Alert.alert('Belum lengkap', 'Pilih kategori dan tingkat keseriusan.');
+            return;
+        }
+
+        try {
+            setSaving(true);
+            const sekarang = Date.now();
+
+            await push(ref(rtdb, 'points/'), {
+                // field lama (tetap ada supaya layar lain tidak rusak)
+                name: name.trim(),
+                description: description.trim(),
+                coordinates: location.trim(),
+                accuration: accuration,
+                // field baru
+                kategori: kategori,
+                tingkat: tingkat,
+                status: status,
+                unitId: profile?.unitId ?? null,
+                dibuatOleh: user?.uid ?? null,
+                namaPembuat: profile?.nama ?? null,
+                tanggalDibuat: sekarang,
+                riwayat: [
+                    {
+                        status: status,
+                        catatan: 'Titik dibuat',
+                        tanggal: sekarang,
+                    },
+                ],
+            });
+
+            createOneButtonAlert();
+            // kosongkan form
+            setName('');
+            setDescription('');
+            setLocation('');
+            setAccuration('');
+            setKategori('');
+            setTingkat('');
+            setStatus('belum');
+        } catch (e) {
+            console.error("Error adding document: ", e);
+            Alert.alert("Error", "Gagal menyimpan data");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+
     return (
         <SafeAreaProvider style={{ flex: 1, backgroundColor: 'white' }}>
             <SafeAreaView style={{ flex: 1 }}>
@@ -133,20 +176,76 @@ const App = () => {
                     <Text style={styles.inputTitle}>Nama</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="Isikan nama objek"
+                        placeholder="Isikan nama masalah / objek"
                         value={name}
                         onChangeText={setName}
                     />
+
+                    <Text style={styles.inputTitle}>Kategori</Text>
+                    <View style={styles.chipRow}>
+                        {KATEGORI.map((k) => {
+                            const aktif = kategori === k;
+                            return (
+                                <TouchableOpacity
+                                    key={k}
+                                    onPress={() => setKategori(k)}
+                                    style={[styles.chip, aktif && styles.chipAktif]}
+                                >
+                                    <Text style={[styles.chipText, aktif && styles.chipTextAktif]}>{k}</Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    <Text style={styles.inputTitle}>Tingkat keseriusan</Text>
+                    <View style={styles.chipRow}>
+                        {TINGKAT.map((t) => {
+                            const aktif = tingkat === t.value;
+                            return (
+                                <TouchableOpacity
+                                    key={t.value}
+                                    onPress={() => setTingkat(t.value)}
+                                    style={[
+                                        styles.chip,
+                                        { borderColor: t.warna },
+                                        aktif && { backgroundColor: t.warna },
+                                    ]}
+                                >
+                                    <Text style={[styles.chipText, aktif && { color: t.teks, fontWeight: '700' }]}>
+                                        {t.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    <Text style={styles.inputTitle}>Status penanganan</Text>
+                    <View style={styles.chipRow}>
+                        {STATUS.map((s) => {
+                            const aktif = status === s.value;
+                            return (
+                                <TouchableOpacity
+                                    key={s.value}
+                                    onPress={() => setStatus(s.value)}
+                                    style={[styles.chip, aktif && styles.chipAktif]}
+                                >
+                                    <Text style={[styles.chipText, aktif && styles.chipTextAktif]}>{s.label}</Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
                     <Text style={styles.inputTitle}>Deskripsi</Text>
                     <TextInput
                         editable
                         multiline
                         numberOfLines={4}
                         style={styles.textInput}
-                        placeholder="Isikan deskripsi objek"
+                        placeholder="Jelaskan masalah atau kondisi yang ditemukan"
                         value={description}
                         onChangeText={setDescription}
                     />
+
                     <Text style={styles.inputTitle}>Koordinat</Text>
                     <TextInput
                         style={styles.input}
@@ -173,29 +272,11 @@ const App = () => {
                         )}
                     </View>
                     <View style={styles.button}>
-                        <Button
-                            title="Save"
-                            onPress={() => {
-                                const locationsRef = ref(db, 'points/');
-                                push(locationsRef, {
-                                    name: name,
-                                    description: description,
-                                    coordinates: location,
-                                    accuration: accuration,
-                                }).then(() => {
-                                    createOneButtonAlert();
-                                    console.log("Berhasil menyimpan data ", locationsRef.key);
-                                    // clear form
-                                    setName('');
-                                    setLocation('');
-                                    setAccuration('');
-                                }).catch((e) => {
-                                    console.error("Error adding document: ", e);
-                                    Alert.alert("Error", "Gagal menyimpan data");
-                                });
-                            }}
-
-                        />
+                        {saving ? (
+                            <ActivityIndicator size="small" color="#007AFF" style={styles.loader} />
+                        ) : (
+                            <Button title="Save" onPress={simpan} />
+                        )}
                     </View>
                 </ScrollView>
             </SafeAreaView>
@@ -234,6 +315,33 @@ const styles = StyleSheet.create({
     },
     loader: {
         paddingVertical: 8,
+    },
+    chipRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        marginHorizontal: 8,
+        marginTop: 8,
+    },
+    chip: {
+        borderWidth: 1,
+        borderColor: '#999',
+        borderRadius: 16,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        margin: 4,
+        backgroundColor: '#fff',
+    },
+    chipAktif: {
+        backgroundColor: '#0F5C4D',
+        borderColor: '#0F5C4D',
+    },
+    chipText: {
+        fontSize: 14,
+        color: '#222',
+    },
+    chipTextAktif: {
+        color: '#fff',
+        fontWeight: '700',
     },
 });
 

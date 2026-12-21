@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { initializeApp, getApp, getApps } from "firebase/app";
-import { getDatabase, ref, update } from "firebase/database";
+import { ref, update } from "firebase/database";
+import { rtdb } from "@/lib/firebase";
 import { useState } from 'react';
 import {
     ActivityIndicator,
@@ -34,23 +34,7 @@ const App = () => {
     const [location, setLocation] = useState(initialCoordinates);
     const [accuration, setAccuration] = useState(initialAccuration);
 
-    // Your web app's Firebase configuration
-    const firebaseConfig = {
-        apiKey: "AIzaSyB_YZWgi7nj-61Sda3hMTB0ldZJm8JPv9U",
-        authDomain: "pgpbl2026-7928d.firebaseapp.com",
-        databaseURL: "https://pgpbl2026-7928d-default-rtdb.firebaseio.com",
-        projectId: "pgpbl2026-7928d",
-        storageBucket: "pgpbl2026-7928d.firebasestorage.app",
-        messagingSenderId: "849223253875",
-        appId: "1:849223253875:web:57a109e13cf36d792acf06"
-    };
-
-    // Initialize Firebase
-    const app = getApps().length === 0
-        ? initializeApp(firebaseConfig)
-        : getApp();
-
-    const db = getDatabase(app);
+    const db = rtdb;
 
     // Alert success update
     const createOneButtonAlert = (callback: () => void) =>

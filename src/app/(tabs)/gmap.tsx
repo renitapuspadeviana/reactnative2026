@@ -9,10 +9,10 @@ import {
 } from 'react-native';
 
 import MapView, { Marker, Callout } from 'react-native-maps';
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getDatabase, ref, onValue } from 'firebase/database';
+import { ref, onValue } from 'firebase/database';
 import { FontAwesome6 } from '@react-native-vector-icons/fontawesome6';
 import { router } from 'expo-router';
+import { rtdb } from '@/lib/firebase';
 
 // Tipe data marker
 interface MarkerData {
@@ -23,23 +23,7 @@ interface MarkerData {
     longitude: number;
 }
 
-// Firebase configuration
-const firebaseConfig = {
-    apiKey: "AIzaSyB_YZWgi7nj-61Sda3hMTB0ldmZJ8MPv9U",
-    authDomain: "pgpbl2026-7928d.firebaseapp.com",
-    databaseURL: "https://pgpbl2026-7928d-default-rtdb.firebaseio.com",
-    projectId: "pgpbl2026-7928d",
-    storageBucket: "pgpbl2026-7928d.firebasestorage.app",
-    messagingSenderId: "849223253875",
-    appId: "1:849223253875:web:57a109e13cf36d792acf06"
-};
-
-// Initialize Firebase
-const app = getApps().length === 0
-    ? initializeApp(firebaseConfig)
-    : getApp();
-
-const db = getDatabase(app);
+const db = rtdb;
 
 export default function MapScreen() {
     const [markers, setMarkers] = useState<MarkerData[]>([]);
