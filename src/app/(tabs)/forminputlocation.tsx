@@ -1,14 +1,16 @@
 import { KATEGORI, STATUS, TINGKAT } from "@/constants/opsi";
 import { useAuth } from "@/context/AuthContext";
 import { rtdb } from "@/lib/firebase";
+import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { Stack } from 'expo-router';
-import { push, ref } from "firebase/database";
+import { push, ref, set } from "firebase/database";
 import { useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
     Button,
+    Image,
     Platform,
     ScrollView,
     StyleSheet,
@@ -19,6 +21,8 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+// Batas ukuran foto (jumlah karakter base64), supaya database tidak berat
+const BATAS_FOTO = 1500000;
 
 const App = () => {
     const { user, profile } = useAuth();
@@ -30,6 +34,7 @@ const App = () => {
     const [kategori, setKategori] = useState('');
     const [tingkat, setTingkat] = useState('');
     const [status, setStatus] = useState('belum');
+    const [foto, setFoto] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
 
@@ -112,6 +117,50 @@ const App = () => {
     };
 
 
+    // Ambil foto dari kamera atau galeri
+    const pilihFoto = async (sumber: 'kamera' | 'galeri') => {
+        try {
+            let hasil: ImagePicker.ImagePickerResult;
+
+            if (sumber === 'kamera') {
+                const izin = await ImagePicker.requestCameraPermissionsAsync();
+                if (!izin.granted) {
+                    Alert.alert('Izin Ditolak', 'Aplikasi memerlukan izin kamera untuk mengambil foto.');
+                    return;
+                }
+                hasil = await ImagePicker.launchCameraAsync({
+                    quality: 0.3,
+                    base64: true,
+                });
+            } else {
+                hasil = await ImagePicker.launchImageLibraryAsync({
+                    mediaTypes: ['images'],
+                    quality: 0.3,
+                    base64: true,
+                });
+            }
+
+            if (hasil.canceled) return;
+
+            const aset = hasil.assets[0];
+            if (!aset.base64) {
+                Alert.alert('Gagal', 'Foto tidak bisa dibaca. Coba pilih foto lain.');
+                return;
+            }
+            if (aset.base64.length > BATAS_FOTO) {
+                Alert.alert('Foto terlalu besar', 'Pilih foto lain atau ambil ulang dengan kamera.');
+                return;
+            }
+
+            const tipe = aset.mimeType ?? 'image/jpeg';
+            setFoto(`data:${tipe};base64,${aset.base64}`);
+        } catch (e) {
+            console.error('Error memilih foto:', e);
+            Alert.alert('Error', 'Gagal mengambil foto.');
+        }
+    };
+
+
     // Simpan titik ke database
     const simpan = async () => {
         if (!name.trim() || !location.trim()) {
@@ -127,7 +176,8 @@ const App = () => {
             setSaving(true);
             const sekarang = Date.now();
 
-            await push(ref(rtdb, 'points/'), {
+            // 1. Simpan data titik (tanpa isi foto, supaya peta tetap ringan)
+            const titikBaru = push(ref(rtdb, 'points/'), {
                 // field lama (tetap ada supaya layar lain tidak rusak)
                 name: name.trim(),
                 description: description.trim(),
@@ -137,6 +187,7 @@ const App = () => {
                 kategori: kategori,
                 tingkat: tingkat,
                 status: status,
+                adaFoto: foto !== null,
                 unitId: profile?.unitId ?? null,
                 dibuatOleh: user?.uid ?? null,
                 namaPembuat: profile?.nama ?? null,
@@ -149,6 +200,12 @@ const App = () => {
                     },
                 ],
             });
+            await titikBaru;
+
+            // 2. Simpan foto di node terpisah: fotos/{idTitik}
+            if (foto && titikBaru.key) {
+                await set(ref(rtdb, `fotos/${titikBaru.key}`), { data: foto });
+            }
 
             createOneButtonAlert();
             // kosongkan form
@@ -159,6 +216,7 @@ const App = () => {
             setKategori('');
             setTingkat('');
             setStatus('belum');
+            setFoto(null);
         } catch (e) {
             console.error("Error adding document: ", e);
             Alert.alert("Error", "Gagal menyimpan data");
@@ -245,6 +303,22 @@ const App = () => {
                         value={description}
                         onChangeText={setDescription}
                     />
+
+                    <Text style={styles.inputTitle}>Foto</Text>
+                    {foto && <Image source={{ uri: foto }} style={styles.preview} />}
+                    <View style={styles.fotoRow}>
+                        <View style={styles.fotoTombol}>
+                            <Button title="Kamera" onPress={() => pilihFoto('kamera')} />
+                        </View>
+                        <View style={styles.fotoTombol}>
+                            <Button title="Galeri" onPress={() => pilihFoto('galeri')} />
+                        </View>
+                        {foto && (
+                            <View style={styles.fotoTombol}>
+                                <Button title="Hapus" color="#B3261E" onPress={() => setFoto(null)} />
+                            </View>
+                        )}
+                    </View>
 
                     <Text style={styles.inputTitle}>Koordinat</Text>
                     <TextInput
@@ -342,6 +416,21 @@ const styles = StyleSheet.create({
     chipTextAktif: {
         color: '#fff',
         fontWeight: '700',
+    },
+    preview: {
+        height: 200,
+        marginHorizontal: 12,
+        marginTop: 8,
+        borderRadius: 8,
+        backgroundColor: '#eee',
+    },
+    fotoRow: {
+        flexDirection: 'row',
+        marginHorizontal: 8,
+        marginTop: 8,
+    },
+    fotoTombol: {
+        marginHorizontal: 4,
     },
 });
 
