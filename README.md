@@ -1,9 +1,4 @@
-<img width="591" height="1280" alt="beranda" src="https://github.com/user-attachments/assets/df607cb8-48de-43fb-b194-661d6a2e13fc" />
-<img width="591" height="1280" alt="laporan" src="https://github.com/user-attachments/assets/76d006fa-1920-4ead-9215-d7e8639c58ab" />
-<img width="591" height="1280" alt="popup" src="https://github.com/user-attachments/assets/d9f7a390-65e0-494e-a68f-7e734020351c" />
-<img width="591" height="1280" alt="form_edit" src="https://github.com/user-attachments/assets/b0ab36ff-75da-4f05-a3d6-af66a7bf8701" />
-<img width="591" height="1280" alt="form_tambah" src="https://github.com/user-attachments/assets/fea3f5c2-6824-4d43-a2c6-1955ea22511c" />
-<img width="591" height="1280" alt="info_login" src="https://github.com/user-attachments/assets/5e70a8e6-7d67-499a-90e8-37aa102a2909" />
+
 # Peta Masalah Desa
 
 Aplikasi mobile untuk mencatat, memantau, dan mengevaluasi masalah desa hasil survei KKN, berbasis peta.
@@ -96,18 +91,47 @@ Seluruh data disimpan di Firebase Realtime Database. Peta dasar ditampilkan mela
 | `users/{uid}` | `nama`, `email`, `role`, `unitId` |
 | `unit/{unitId}` | `nama`, `desa`, `tahunKKN` |
 | `kodeUnit/{KODE}` | `unitId` tujuan |
+5. Tangkapan Layar Komponen Penting
 
-## 5. Tangkapan Layar Komponen Penting
+<div align="center">
 
-| Beranda | Tambah laporan | Peta dan detail |
-|---|---|---|
-| ![Beranda](docs/screenshots/beranda.jpeg) | ![Tambah laporan](docs/screenshots/form_tambah.jpeg) | ![Peta dan detail](docs/screenshots/popup.jpeg) |
-| Progres dan masalah yang perlu perhatian | Kategori, tingkat, status, GPS, dan foto | Marker berwarna, foto, dan rincian laporan |
+Beranda
 
-| Data laporan | Edit laporan | Profil |
-|---|---|---|
-| ![Data laporan](docs/screenshots/laporan.jpeg) | ![Edit laporan](docs/screenshots/form_edit.jpeg) | ![Profil](docs/screenshots/info_login.jpeg) |
-| Pencarian dan filter | Ubah status dengan riwayat | Info akun dan unit KKN |
+Data Laporan
+
+Peta dan Detail
+
+<img src="https://github.com/user-attachments/assets/df607cb8-48de-43fb-b194-661d6a2e13fc" width="180" />
+
+<img src="https://github.com/user-attachments/assets/76d006fa-1920-4ead-9215-d7e8639c58ab" width="180" />
+
+<img src="https://github.com/user-attachments/assets/d9f7a390-65e0-494e-a68f-7e734020351c" width="180" />
+
+Ringkasan progres dan masalah yang perlu perhatian
+
+Daftar, pencarian, dan filter laporan
+
+Marker, foto, dan detail lokasi
+
+Edit Laporan
+
+Tambah Laporan
+
+Informasi Akun
+
+<img src="https://github.com/user-attachments/assets/b0ab36ff-75da-4f05-a3d6-af66a7bf8701" width="180" />
+
+<img src="https://github.com/user-attachments/assets/fea3f5c2-6824-4d43-a2c6-1955ea22511c" width="180" />
+
+<img src="https://github.com/user-attachments/assets/5e70a8e6-7d67-499a-90e8-37aa102a2909" width="180" />
+
+Perubahan informasi dan status laporan
+
+Form pengisian laporan baru
+
+Informasi pengguna dan unit KKN
+
+</div>
 
 ## 6. Cara Menjalankan
 
