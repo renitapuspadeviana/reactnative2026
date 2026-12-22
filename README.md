@@ -1,3 +1,9 @@
+<img width="591" height="1280" alt="beranda" src="https://github.com/user-attachments/assets/df607cb8-48de-43fb-b194-661d6a2e13fc" />
+<img width="591" height="1280" alt="laporan" src="https://github.com/user-attachments/assets/76d006fa-1920-4ead-9215-d7e8639c58ab" />
+<img width="591" height="1280" alt="popup" src="https://github.com/user-attachments/assets/d9f7a390-65e0-494e-a68f-7e734020351c" />
+<img width="591" height="1280" alt="form_edit" src="https://github.com/user-attachments/assets/b0ab36ff-75da-4f05-a3d6-af66a7bf8701" />
+<img width="591" height="1280" alt="form_tambah" src="https://github.com/user-attachments/assets/fea3f5c2-6824-4d43-a2c6-1955ea22511c" />
+<img width="591" height="1280" alt="info_login" src="https://github.com/user-attachments/assets/5e70a8e6-7d67-499a-90e8-37aa102a2909" />
 # Peta Masalah Desa
 
 Aplikasi mobile untuk mencatat, memantau, dan mengevaluasi masalah desa hasil survei KKN, berbasis peta.
